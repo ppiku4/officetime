@@ -70,6 +70,8 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 #text p{margin:7px 0;padding-left:22px;position:relative}#text p::before{content:'';position:absolute;left:0;top:4px;width:13px;height:13px;border-radius:50%;background:var(--d,var(--ink))}
 #text .how{border-top:3px dotted var(--ink);margin-top:13px;padding-top:11px}
 #text table{width:100%;border-collapse:collapse;margin-top:8px;font-size:16px}#text td{padding:3px 0}#text td+td{text-align:right}#text .sum td{font:700 22px/1.4 var(--sign);border-top:3px dotted var(--ink);padding-top:9px}#text tr:nth-last-child(2) td{padding-bottom:9px}
+#garage{border-top:3px dotted var(--ink);margin-top:10px;padding-top:9px}#garage>b{font:700 19px/1.4 var(--sign)}#garage>div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px}#garage small{display:block;font-size:13px}#garage i{font:700 16px var(--sign);padding:0 8px}.stub+#garage{border:0;margin:0;padding:0}
+.buy{position:static;min-width:84px;min-height:44px;border-radius:8px;background:var(--mint)}.buy:disabled{background:none;border:2px solid #241b5255;cursor:default}
 #go{position:static;width:100%;margin-top:18px;padding:15px;font-size:21px;border-radius:8px;background:var(--ink);color:var(--paper)}#go:active{background:var(--blue)}
 </style>
 </head>
@@ -1290,8 +1292,11 @@ function gameOver(why){
 }
 
 // ---------- state ----------
-let day=1,savings=0;
-try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0}}catch(e){}
+let day=1,savings=100,fuelLeft=47,owned={}; // between days: savings, fuel in the tank, garage parts
+try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{}}}catch(e){}
+function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned})}catch(e){}}
+const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
+const ABSENT=60; // seconds late after which the day is over
 let S={t:0},state='menu';
 const cars=[],hails=[],actors=[];let drop=null;
 const keys={},held={};
@@ -1311,7 +1316,7 @@ function reset(){
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
   const[x,z]=roadPos(dir,line,a,-3.2);
   S={steerA:0,align:1,wheel:0,t:0,x,z,dir,line,a,lat:-3.2,yaw:yawOf(dir),v:0,turn:null,ind:0,lastNode:'',prevDn:1e9,
-    time:180,money:100,fuel:Math.max(30,50-day*3),
+    time:180,money:Math.min(100,savings),bank:Math.max(0,savings-100),start:savings,cap:owned.tank?150:100,fuel:Math.max(10,fuelLeft),
     fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,
     waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
@@ -1469,35 +1474,40 @@ const whistle=()=>{beep(2400,.15,'sine',.1);setTimeout(()=>beep(2400,.35,'sine',
 
 // ---------- ui ----------
 function say(t,s=1.8,c='#fff'){$('msg').textContent=t;$('msg').style.setProperty('--mc',c);S.msgT=s}
-function fine(n,t){S.money=Math.max(0,S.money-n);S.fines+=n;say(t+' −₹'+n,2,'#ff8a8a');whistle()}
+function take(n){n=Math.min(n,S.money+S.bank);const c=Math.min(n,S.money);S.money-=c;S.bank-=n-c;S.fines+=n}
+function fine(n,t){take(n);say(t+' −₹'+n,2,'#ff8a8a');whistle()}
 function panel(title,html,btn){
   $('panel').style.display='flex';$('panel').querySelector('h1').textContent=title;
   $('text').innerHTML=html;$('go').textContent=btn;if(gain)gain.gain.value=0;
 }
 const how=touch?'Hold Go to ride and use the arrows to steer. Slow down before corners.<br>Brake stops the bike. Press it again to reverse.<br>Tap a green button when one pops up.'
   :'W to go, S to brake, A and D to steer. Slow down before corners.<br>Once stopped, press S again to reverse.<br>Space to boost, F for the pop-up button, Esc to pause.';
-const stub=()=>`<div class="stub"><span>Day ${day}</span><span>Savings ₹${savings}</span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
-function menu(){panel('Officetime',stub()+rule('#ffb400','Reach the office beacon before your time runs out.')+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')
-  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+`<div class="how">${how}</div>`,'Clock in')}
+const stub=()=>`<div class="stub"><span>Day ${day}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
+function menu(){panel('Officetime',stub()+(day>1?garage():rule('#ffb400','Reach the office beacon in 3 minutes. A minute late means no salary.')+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')
+  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.'))+`<div class="how">${how}</div>`,'Clock in')}
 $('go').onclick=()=>{
   sound();$('go').blur();renderer.domElement.tabIndex=0;renderer.domElement.focus();window.focus();$('panel').style.display='none';
   if(state!=='paused'){reset();say('Day '+day+': reach the office!',2.5)}
   for(const k in keys)keys[k]=false;
   state='play';
 };
-function endDay(){
+const garage=()=>'<div id="garage"><b>Garage</b>'+Object.entries(PARTS).map(([k,[name,does,cost]])=>`<div><span>${name}<small>${does}</small></span>${owned[k]?'<i>Fitted</i>':`<button class="buy" data-k="${k}" aria-label="Buy ${name}, ₹${cost}"${savings<cost?' disabled':''}>₹${cost}</button>`}</div>`).join('')+'</div>';
+$('text').onclick=e=>{
+  const k=e.target.dataset.k;if(!k||owned[k]||savings<PARTS[k][2])return;
+  savings-=PARTS[k][2];owned[k]=1;save();beep(880,.2);
+  $('garage').outerHTML=garage();$('text').querySelector('.bank').textContent='₹'+savings;$('go').focus();
+};
+function endDay(absent){
   state='end';
-  const late=Math.max(0,-S.time),salary=Math.max(0,Math.round(200-late*3)),bonus=late?0:Math.round(S.time);
+  const late=Math.max(0,-S.time),salary=absent?0:Math.max(0,Math.round(200-late*3)),bonus=late?0:Math.round(S.time),start=S.start;
   if(S.fare){S.fare=null;clearDrop()}
-  const adv=S.advance?60:0,cash=Math.round(S.money),total=cash+salary+bonus-adv;
-  savings+=total;day++;
-  try{localStorage.officetime=JSON.stringify({day,savings})}catch(e){}
+  savings=Math.max(0,Math.round(S.bank+S.money+salary+bonus-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;save();
   const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
-  panel(late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.ceil(late)+' s late':Math.ceil(S.time)+' s early'}</span>
-    <div class="stub"><span>Day ${day-1}</span><span>Cash ₹${cash}</span></div><table>
-    ${row(late?'Salary, cut for lateness':'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Fares earned',S.earned)}
-    ${got('Fines',S.fines,'−')}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}${got('Advance repaid',adv,'−')}
-    <tr class="sum"><td>Savings</td><td>₹${savings}</td></tr></table>`,'Next day');
+  panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
+    <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div><table>
+    ${row(absent?'Salary, too late for work':late?'Salary, cut for lateness':'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Fares earned',S.earned)}
+    ${got('Fines and repairs',S.fines,'−')}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
+    <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${garage()}`,'Next day');
 }
 
 // ---------- input ----------
@@ -1619,7 +1629,7 @@ function gps(){
 
 function update(dt){
   S.t+=dt;S.time-=dt;S.msgT-=dt;S.safe-=dt;S.shake=Math.max(0,S.shake-dt*2);
-  if(S.time<0&&!S.lateSaid){S.lateSaid=1;say("You're late! Salary is dropping",2.5,'#ff8a8a');beep(150,.5)}
+  if(S.time<0&&!S.lateSaid){S.lateSaid=1;say(`You're late! ${ABSENT} s left to get any salary`,2.5,'#ff8a8a');beep(150,.5)}
   let nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,key=nn.i+','+nn.j;
   const L=S.lock,userGas=keys.KeyW||keys.ArrowUp||held.gas;
   const boosting=(keys.Space||held.boost)&&S.fuel>0&&!L&&S.v>=0;
@@ -1627,7 +1637,7 @@ function update(dt){
   if(dry&&off0<1&&S.off===1)say('Push the bike to a pump',2,'#fbbf24');
   const swap=dry?S.off<1:S.off>0; // getting off or on
   const gas=(userGas||boosting)&&!L&&!swap,userBrake=keys.KeyS||keys.ArrowDown||held.brake,roll=L&&L.roll,brake=!roll&&(!!L||userBrake||swap&&Math.abs(S.v)<3.5);
-  let vmax=S.fuel<=0?3.15:boosting?30:22;if(S.fare&&S.fare.slow)vmax*=.9;
+  let vmax=S.fuel<=0?3.15:boosting?(owned.engine?34:30):owned.engine?25:22;if(S.fare&&S.fare.slow)vmax*=.9;
   const wasRough=S.rough;S.rough=roughAt(S.x,S.z);
   if(S.rough){vmax=Math.min(vmax,boosting?ROUGHV*1.3:ROUGHV);if(!wasRough&&S.msgT<=0)say('Rough road',1,'#fbbf24')}
   // holding brake at a standstill engages reverse after a short pause
@@ -1644,7 +1654,7 @@ function update(dt){
     else{const pull=(boosting?16:10)*(1-S.v/vmax);S.v=Math.min(Math.max(S.v,vmax),S.v+(pull-(S.v>vmax?fric:0))*dt);if(S.v>vmax)S.v=Math.max(vmax,S.v-fric*dt)}
   }
   else if(rev)S.v=Math.max(S.fuel>0?-5:-2,S.v-4*dt);
-  else{const dec=(brake?24:fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
+  else{const dec=(brake?(owned.brakes?34:24):fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
   const moved=S.v*dt;
   S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting?.07:.026)*(S.fare?1.15:1));
   if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel!',2,'#fbbf24')}
@@ -1731,7 +1741,7 @@ function update(dt){
     const[ca,cl]=toRoad(c.d,c.line,S.x,S.z),da=c.turn?0:ca-c.a,dl=c.turn?9:cl-c.lat,side=Math.sign(da);
     const hit=c.turn?Math.hypot(c.x-S.x,c.z-S.z)<c.w/2+.6:Math.abs(da)<c.len/2+.7&&Math.abs(dl)<c.w/2+.4;
     if(S.safe<=0&&hit){
-      S.v=clamp(S.v,-1,3);S.safe=2;S.shake=1;S.money=Math.max(0,S.money-10);S.crashes++;
+      S.v=clamp(S.v,-1,3);S.safe=2;S.shake=1;take(10);S.crashes++;
       if(!S.turn)S.lat=clamp(S.lat+((!c.turn&&c.d===S.dir)?Math.sign(S.lat-c.lat)||1:0)*.8,-6,6);
       say('Crash! −₹10',1.4,'#ff8a8a');beep(90,.4);
       if(S.fare&&++S.fare.crashes>=3)jumpOff('Rider got scared and jumped off');
@@ -1745,11 +1755,11 @@ function update(dt){
   else if(S.thief&&!S.thief.run)a={type:'thief',label:'Chase the thief'};
   else if(S.fare&&drop&&dist(drop.zx,drop.zz)<8)a=S.v<14?{type:'drop',label:'Drop passenger'}:{label:'Slow down to drop',off:1};
   else if(!S.fare){const h=hails.find(h=>dist(h.zx,h.zz)<12);if(h)a=S.v<11?{type:'pick',h,label:`Pick up ₹${Math.round(30*h.t.fare)}+`}:{label:'Slow down to pick up',off:1}}
-  if(!a&&!L){const p=PUMPS.find(p=>dist(p.zx,p.zz)<11);if(p&&S.fuel<98)a=S.v<9?{type:'fuel',p,label:'Refuel ₹2/unit'}:{label:'Slow down to refuel',off:1}}
+  if(!a&&!L){const p=PUMPS.find(p=>dist(p.zx,p.zz)<11);if(p&&S.fuel<S.cap-2)a=S.v<9?{type:'fuel',p,label:'Refuel ₹2/unit'}:{label:'Slow down to refuel',off:1}}
   S.action=a&&!a.off?a:null;S.label=a?a.label:'';
   if(a&&(a.type==='pick'||a.type==='drop'||(a.type==='fuel'&&!S.fuelDone))&&Math.abs(S.v)<.8){S.stopT=(S.stopT||0)+dt;if(S.stopT>.3){S.lock=a.type==='pick'?{type:'pick',h:a.h,t:0}:a.type==='drop'?{type:'drop'}:{type:'fuel',p:a.p,phase:'stop',t:0,units:0,cost:0,tick:0};S.stopT=0}}else S.stopT=0;
   if(S.fuelDone&&!PUMPS.some(p=>dist(p.zx,p.zz)<14))S.fuelDone=0;
-  if(dist(OFFICE.zx,OFFICE.zz)<16)endDay();
+  if(dist(OFFICE.zx,OFFICE.zz)<16)endDay();else if(S.time<=-ABSENT)endDay(1);
 
 }
 function fuelStep(dt,L,leave){
@@ -1763,7 +1773,7 @@ function fuelStep(dt,L,leave){
   }
   if(L.phase==='fill'){
     if(!leave)L.armed=1;
-    const keep=S.fuel<15?0:20,add=Math.max(0,Math.min(16*dt,100-S.fuel,(S.money-keep)/2));
+    const keep=S.fuel<15?0:20,add=Math.max(0,Math.min(16*dt,S.cap-S.fuel,(S.money-keep)/2));
     S.fuel+=add;S.money-=add*2;L.units+=add;L.cost+=add*2;S.fuelCost+=add*2;
     L.tick+=dt;if(L.tick>.22){L.tick=0;beep(180+Math.random()*40,.06,'triangle',.06)}
     const[fx,fz]=fwd(),tx=S.x+fx*.2,tz=S.z+fz*.2;
@@ -1772,7 +1782,7 @@ function fuelStep(dt,L,leave){
     if(add<1e-3||L.stop||(leave&&L.armed)){
       hose.visible=false;S.lock=null;S.fuelDone=1;
       const m=p.att;walker(m,m.position.x,m.position.z,p.home.x,p.home.z,.6,{face:Math.atan2(-p.nx,-p.nz)});
-      say(S.fuel>=99.9?`Tank full, ₹${Math.round(L.cost)}`:S.money<22?'Kept ₹20 for the day':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
+      say(S.fuel>=S.cap-.1?`Tank full, ₹${Math.round(L.cost)}`:S.money<22?'Kept ₹20 for the day':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
     }
   }
 }
@@ -1780,8 +1790,8 @@ function fuelStep(dt,L,leave){
 // ---------- drawing ----------
 const map=$('map').getContext('2d');
 function drawGauge(){
-  const f=S.fuel/100,low=f<.2&&S.t*3%2<1;
-  $('fuellbl').textContent='Fuel '+Math.ceil(S.fuel)+'%';$('fuellbl').style.color=low?'#a81c08':'';
+  const f=S.fuel/S.cap,low=f<.2&&S.t*3%2<1;
+  $('fuellbl').textContent='Fuel '+Math.ceil(f*100)+'%';$('fuellbl').style.color=low?'#a81c08':'';
   $('fuelfill').style.width=(f*100).toFixed(1)+'%';$('fuelfill').style.background=f<.2?'#ff4b33':'#241b52';
 }
 // the minimap shows 320 m around the bike and turns so that ahead is up; markers off the map are pinned to its edge
@@ -1877,7 +1887,7 @@ function draw(now){
   drawMap(plan);drawGauge();
   let nh=null;if(!S.fare)for(const h of hails){const d=dist(h.zx,h.zz);if(!nh||d<nh.d)nh={d,h}}
   const dz=drop?dist(drop.zx,drop.zz):1e9,pp=PUMPS.reduce((b,p)=>!b||dist(p.zx,p.zz)<dist(b.zx,b.zz)?p:b,null),pd=pp?dist(pp.zx,pp.zz):1e9;
-  $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':'Drop zone '+Math.round(dz)+' m'):pd<60&&S.fuel<98&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':'Pump '+Math.round(pd)+' m'):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':'Passenger '+Math.round(nh.d)+' m'):'';
+  $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':'Drop zone '+Math.round(dz)+' m'):pd<60&&S.fuel<S.cap-2&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':'Pump '+Math.round(pd)+' m'):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':'Passenger '+Math.round(nh.d)+' m'):'';
   const nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,near=nn.ok&&dn<70&&!S.turn&&state==='play';
   let gt='';
   if(S.turn)gt=S.turn.side<0?'↰ Turning left':'↱ Turning right';
