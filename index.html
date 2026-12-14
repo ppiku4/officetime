@@ -414,7 +414,7 @@ function person(g,o={},x=0,z=0){
     limb([x+.17,.92,z-.1],[x-.17,1.5,z-.12],.085,o.saree,g).scale.z=.5;const b=cube(.2,.85,.03,o.saree,x-.17,1.07,z+.18,g);b.rotation.x=.09;cube(.2,.05,.04,GOLD,x-.17,.66,z+.22,g);ell(.1,.06,.16,o.saree,x-.18,1.5,z,g,8);
   }
   for(const s of[-1,1]){
-    const up=o.wave&&s>0,out=o.hand&&s>0,sw=-s*st*.8,a=[x+s*.245,1.44,z],e=out?[x+.29,1.2,z-.12]:up?[x+.43,1.58,z-.03]:[x+s*.3,1.17,z+sw*.5+.03],h=out?[x+.25,1.25,z-.42]:up?[x+.4,1.93,z-.07]:[x+s*.31,.94,z+sw-.05];
+    const up=o.wave&&s>0,out=o.hand&&s>0,ph=o.push&&o.push[s<0?0:1],sw=-s*st*.8,a=[x+s*.245,1.44,z],e=ph?[(a[0]+ph[0])/2+s*.07,(a[1]+ph[1])/2-.1,(a[2]+ph[2])/2+.05]:out?[x+.29,1.2,z-.12]:up?[x+.43,1.58,z-.03]:[x+s*.3,1.17,z+sw*.5+.03],h=ph?ph:out?[x+.25,1.25,z-.42]:up?[x+.4,1.93,z-.07]:[x+s*.31,.94,z+sw-.05];
     limb(a,e,.07,top,g);ell(.078,.078,.078,top,...a,g,8);ell(.054,.054,.054,sleeved(o)?top:sk,...e,g,8);limb(e,h,.052,sleeved(o)?top:sk,g);
     ell(.045,.065,.04,sk,h[0],h[1]+(up?.05:-.04),h[2],g,8);
     if(up)for(let k=-1;k<2;k++)limb([h[0]+k*.025,h[1]+.08,h[2]],[h[0]+k*.04,h[1]+.17,h[2]-.01],.013,sk,g);
@@ -1109,8 +1109,12 @@ solid(model(g=>{
   for(const y of[.35,.5])limb([-.14,.5+(y-.43)*.8,.1],[-.14,y,.8],.012,0x6b6f76,g);cyl(.09,.09,.02,0x6b6f76,-.14,.43,.8,g,'x',14);limb([-.18,.42,.05],[-.3,.2,.28],.018,DARK,g);
   // tail lamp and plate
   cube(.26,.11,.05,0x1c1c20,0,1.06,1.25,g);cube(.22,.08,.06,TAIL,0,1.06,1.26,g);const b=new THREE.Group();b.position.set(0,.86,1.25);b.scale.set(.62,.95,1);g.add(b);cube(.6,.24,.02,DARK,0,0,-.02,b);plate(0,0,0,b);
-  seated(g,{shirt:0xf8fafc,pants:0x1f2937,tie:1,helmet:GOLD,backpack:0x334155},0,1.08,.02,[.48,1.37,-.57]);
 }),bike);
+const RIDER={shirt:0xf8fafc,pants:0x1f2937,tie:1,helmet:GOLD,backpack:0x334155},riderM=solid(model(g=>seated(g,RIDER,0,1.08,.02,[.48,1.37,-.57])),bike);
+// out of fuel: five steps of a walk on the right of the bike, leaning over it with a hand on each grip
+const PUSH=[-.3,-.15,0,.15,.3].map(st=>model(g=>{
+  const b=new THREE.Group(),at=(x,y,z)=>b.worldToLocal(new THREE.Vector3(x,y,z)).toArray();b.position.set(.55,0,-.06);b.rotation.set(-.16,0,.17);g.add(b);b.updateMatrixWorld();
+  person(b,{...RIDER,st,push:[at(-.49,1.4,-.57),at(.49,1.4,-.57)]})})),pushM=solid(PUSH[2],bike);pushM.visible=false;
 const indMat=[0,1].map(()=>new THREE.MeshBasicMaterial({color:0x553300}));
 for(const[s,z,y]of[[-1,-.82,1.18],[1,-.82,1.18],[-1,1.2,1.06],[1,1.2,1.06]]){const m=new THREE.Mesh(UNIT,indMat[s<0?0:1]);m.scale.set(.12,.08,.1);m.position.set(s*.26,y,z+(z<0?.85:0));(z<0?fork:bike).add(m)}
 const hose=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,6),mat(0x111111));hose.visible=false;scene.add(hose);
@@ -1240,7 +1244,7 @@ function updateCop(dt){
     if(c.phase==='out'&&!c.off){
       c.s=(S.x-c.x)*cr[0]+(S.z-c.z)*cr[1]>0?1:-1;c.off=solid(OFFICER[0]);beep(150,.08);
       const at=(r,f)=>[c.x+cr[0]*c.s*r+cf[0]*f,c.z+cr[1]*c.s*r+cf[1]*f],out=at(1.75,.35);
-      const o=(c.p1?-S.lat:(out[0]-S.x)*-fz+(out[1]-S.z)*fx)>0?1:-1;c.way=[at(.5,.4),out,[S.x+fx*.55-fz*o*1.05,S.z+fz*.55+fx*o*1.05]];
+      const o=(S.off?-1:c.p1?-S.lat:(out[0]-S.x)*-fz+(out[1]-S.z)*fx)>0?1:-1;c.way=[at(.5,.4),out,[S.x+fx*.55-fz*o*1.05,S.z+fz*.55+fx*o*1.05]];
     }
     const[w0,w1,w2]=c.way,walk=Math.hypot(w2[0]-w1[0],w2[1]-w1[1])/2.9,put=(p,q,k)=>{k=clamp(k,0,1);c.off.position.set(lerp(p[0],q[0],k),0,lerp(p[1],q[1],k));if(k<1)c.off.rotation.y=Math.atan2(p[0]-q[0],p[1]-q[1])};
     const face=()=>{c.off.rotation.y=Math.atan2(c.off.position.x-S.x,c.off.position.z-S.z)},step=()=>{c.off.geometry=OFFICER[c.ph*5%2|0];c.off.position.y=Math.abs(Math.sin(c.ph*15.7))*.04};
@@ -1295,15 +1299,15 @@ function reset(){
   hails.forEach(h=>removeHail(h));hails.length=0;clearDrop();
   actors.forEach(a=>a.remove&&scene.remove(a.m));actors.length=0;
   clearChase();
-  const r=routeTo(OFFICE,MID,MID,10),[i,j,dist]=pick(nearestHomes(r));
+  const r=routeTo(OFFICE,MID,MID,10),[i,j]=pick(nearestHomes(r));
   const dirs=[0,1,2,3].filter(d=>canGo(i,j,d));
   const nb=d=>r.D(i+DIRS[d][0],j+DIRS[d][1]),dir=dirs.sort((p,q)=>nb(p)-nb(q))[0];
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
   const[x,z]=roadPos(dir,line,a,-3.2);
   S={steerA:0,align:1,wheel:0,t:0,x,z,dir,line,a,lat:-3.2,yaw:yawOf(dir),v:0,turn:null,ind:0,lastNode:'',prevDn:1e9,
-    time:Math.round(dist/11+Math.max(25,70-day*5)),money:100,fuel:Math.max(30,50-day*3),
+    time:180,money:100,fuel:Math.max(30,50-day*3),
     fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,
-    waitRed:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
+    waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
   streamChunks(true);
   for(let k=0;k<4;k++)spawnCar(35,130);
@@ -1613,8 +1617,11 @@ function update(dt){
   let nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,key=nn.i+','+nn.j;
   const L=S.lock,userGas=keys.KeyW||keys.ArrowUp||held.gas;
   const boosting=(keys.Space||held.boost)&&S.fuel>0&&!L&&S.v>=0;
-  const gas=(userGas||boosting)&&!L,userBrake=keys.KeyS||keys.ArrowDown||held.brake,roll=L&&L.roll,brake=!roll&&(!!L||userBrake);
-  let vmax=S.fuel<=0?3:boosting?30:22;if(S.fare&&S.fare.slow)vmax*=.9;
+  const dry=S.fuel<=0,off0=S.off;S.off=clamp(S.off+(dry?(Math.abs(S.v)<.3||S.off>0?dt/.6:0):L?0:-dt/.45),0,1);
+  if(dry&&off0<1&&S.off===1)say('Push the bike to a pump',2,'#fbbf24');
+  const swap=dry?S.off<1:S.off>0; // getting off or on
+  const gas=(userGas||boosting)&&!L&&!swap,userBrake=keys.KeyS||keys.ArrowDown||held.brake,roll=L&&L.roll,brake=!roll&&(!!L||userBrake||swap&&Math.abs(S.v)<3.5);
+  let vmax=S.fuel<=0?3.15:boosting?30:22;if(S.fare&&S.fare.slow)vmax*=.9;
   const wasRough=S.rough;S.rough=roughAt(S.x,S.z);
   if(S.rough){vmax=Math.min(vmax,boosting?ROUGHV*1.3:ROUGHV);if(!wasRough&&S.msgT<=0)say('Rough road',1,'#fbbf24')}
   // holding brake at a standstill engages reverse after a short pause
@@ -1634,7 +1641,7 @@ function update(dt){
   else{const dec=(brake?24:fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
   const moved=S.v*dt;
   S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting?.07:.026)*(S.fare?1.15:1));
-  if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel! Pushing the bike…',2.5,'#fbbf24')}
+  if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel!',2,'#fbbf24')}
   if(S.fuel>0)S.dry=0;
   {
     const steer=L?0:(keys.KeyD||keys.ArrowRight||held.right?1:0)-(keys.KeyA||keys.ArrowLeft||held.left?1:0);
@@ -1805,9 +1812,11 @@ function draw(now){
   warp(S.x,S.z);ground.position.set(Math.round(Q[0]/56)*56,0,Math.round(Q[1]/56)*56);
   const lean=clamp(-S.steerA*S.v*S.v/WB*.04,-.5,.5);
   bike.rotation.z=lerp(bike.rotation.z,lean,Math.min(1,dt*8));
-  bike.rotation.y=S.yaw;fork.rotation.y=-S.steerA*1.6;
+  bike.rotation.y=S.yaw;fork.rotation.y=-S.steerA*(S.off?.5:1.6);
   if(state==='play')S.wheel-=S.v*dt/.43;frontWheel.rotation.x=rearWheel.rotation.x=S.wheel;
   bike.visible=S.safe<=0||t*10%2<1;
+  riderM.visible=S.off<.3;pushM.visible=!riderM.visible;
+  if(pushM.visible){const k=1-Math.min(1,(S.off-.3)/.7),c=Math.cos(S.wheel*1.6);pushM.geometry=PUSH[S.off<1||Math.abs(S.v)<.1?2:Math.round(c*2+2)];pushM.position.set(-.5*k,.4*k*(2-k)+(1-Math.abs(c))*.03,-.05*k)}
   TYPES.forEach(ty=>ty.seatM.visible=!!S.fare&&S.fare.t===ty);
   const blink=t*3%1<.5;
   indMat[0].color.set(S.steerA<-.12&&blink?0xffa500:0x553300);
@@ -1841,7 +1850,7 @@ function draw(now){
   const[fx,fz]=fwd(),k=S.shake*S.shake*.25+(S.rough&&state==='play'?.035*Math.min(1,Math.abs(S.v)/10):0),ck=Math.min(1,dt*5);
   const pc=S.cop&&S.lock&&S.lock.type==='cop'&&S.cop.phase!=='pass'?S.cop:null;S.cine=lerp(S.cine||0,pc?1:0,Math.min(1,dt*2.5));
   if(pc){const l=Math.max(1,dist(pc.x,pc.z));S.cv=[(pc.x-S.x)/l,(pc.z-S.z)/l,l]}
-  const cm=S.cine,[gx1,gz1,gl]=S.cv||[fx,fz,8],bx=pc?gx1:fx,bz=pc?gz1:fz,back=pc?5.6:9,off=pc?(S.lat>0?-2.5:2.5):0;
+  const cm=S.cine,[gx1,gz1,gl]=S.cv||[fx,fz,8],bx=pc?gx1:fx,bz=pc?gz1:fz,back=pc?5.6:9,off=pc?(S.off||S.lat>0?-2.5:2.5):0;
   camera.position.x=lerp(camera.position.x,S.x-bx*back-bz*off,ck)+rnd(-k,k);
   camera.position.z=lerp(camera.position.z,S.z-bz*back+bx*off,ck)+rnd(-k,k);
   camera.position.y=lerp(6.4,3.1,cm)+rnd(-k,k);
