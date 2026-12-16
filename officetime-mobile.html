@@ -19,14 +19,14 @@ canvas{display:block}
 #time{font-size:24px;min-width:56px;white-space:nowrap}#time small,#speed small{font:600 12px var(--text)}#time.late{color:#ff9d8e}
 #line{position:relative;flex:1;margin-left:8px;height:4px;border-radius:2px;background:#6d63a8}
 #line::after{content:'';position:absolute;right:-3px;top:-5px;width:10px;height:14px;background:var(--lc,var(--pink))}
-#done{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--mint)}#done::after{content:'';position:absolute;right:-8px;top:-6px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:var(--hot);border:3px solid var(--paper)}
+#done{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--mint)}#done::after{content:'';position:absolute;right:-8px;top:-6px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:var(--mint);border:3px solid var(--paper)}
 #dist{font:600 13px/1.2 var(--text);text-align:right;white-space:nowrap}
 #game{--m:230px}#game.touch{--m:calc(176*var(--u))}
 #map{left:8px;top:59px;border-radius:14px;background:var(--ink);border:3px solid var(--paper);width:var(--m);height:var(--m)}
 #fare{left:8px;top:calc(67px + var(--m));width:var(--m);box-sizing:border-box;font:600 12.5px/1.35 var(--text);background:var(--paper);padding:5px 11px;display:none}
 #side{right:8px;top:59px;width:calc(98*var(--u));display:grid;gap:6px;text-align:center}
 #money{position:relative;background:var(--mint);font-size:23px;line-height:34px}
-#fuelbox{background:var(--pink);font:600 13px/1.3 var(--text);padding:4px 13px 8px}
+#fuelbox{background:var(--mint);font:600 13px/1.3 var(--text);padding:0 13px 8px;margin-top:-6px;border-top:1px dashed #241b5240}#fuellbl:empty{display:none}
 #fuelbar{height:6px;border-radius:3px;background:#241b5233;overflow:hidden;margin-top:2px}#fuelfill{display:block;height:100%;width:50%}
 #side{position:absolute}#delta{position:absolute;right:calc(100% + 6px);top:6px;font-size:19px;color:var(--paper);text-shadow:0 0 4px var(--ink),0 1px 2px var(--ink);opacity:0;white-space:nowrap}#delta.on{animation:delta 1.2s ease-out}@keyframes delta{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translateY(-14px)}}@media(prefers-reduced-motion:reduce){#delta.on{animation-name:none}}
 #speed{font-size:25px;line-height:1.1;color:var(--paper);text-shadow:0 0 5px var(--ink),0 1px 2px var(--ink)}
@@ -683,8 +683,10 @@ function routeTo(T,fi,fj,pad=4){
 }
 // cached on the target until the bike leaves the box
 function route(T,i,j){const k=T.zx+','+T.zz;if(!T.route||T.route.key!==k||!T.route.has(i,j))T.route={key:k,...routeTo(T,i,j)};return T.route}
-// 7s green, 2s yellow, 1s all red per direction
+// 9 s green, 2 s yellow, 1 s all red per direction; T-junctions have no signal
+const lit=(i,j)=>[0,1,2,3].every(d=>canGo(i,j,d));
 function signal(i,j,axis){
+  if(!lit(i,j))return{c:2,left:99,off:1};
   const t=(S.t+hash(i,j,7)*24)%24,u=axis?(t+12)%24:t;
   return u<9?{c:2,left:9-u}:u<11?{c:1,left:11-u}:{c:0,left:24-u};
 }
@@ -933,9 +935,9 @@ function buildChunk(bi,bj){
     for(let l=-5.8;l<=5.9;l+=1.1){const[x,z]=at(W+1.8,l);cube(d%2?2.8:.55,.025,d%2?.55:2.8,WH,x,.02,z,r)}
     {const[x,z]=at(STOP,W/2);cube(d%2?.4:W,.025,d%2?W:.4,WH,x,.02,z,r)}
     const[px,pz]=at(STOP+.5,W+1.2);
-    limb([px,0,pz],[px,3.6,pz],.1,0x374151,r);
+    if(lit(i,j)){limb([px,0,pz],[px,3.6,pz],.1,0x374151,r);
     cube(d%2?.42:.5,1.15,d%2?.5:.42,0x15171c,px,3.1,pz,r);
-    for(let c=0;c<3;c++)ch.lamps.push({i,j,axis:d%2,c,x:px+D[0]*.24,y:3.46-c*.36,z:pz+D[1]*.24,s:.72});
+    for(let c=0;c<3;c++)ch.lamps.push({i,j,axis:d%2,c,x:px+D[0]*.24,y:3.46-c*.36,z:pz+D[1]*.24,s:.72})}
   }
   const rm=bake(r);if(rm)add(solid(rm)).castShadow=false;
   const pm=bake(pk);if(pm)add(solid(pm));
@@ -1822,7 +1824,7 @@ function fuelStep(dt,L,leave){
 const map=$('map').getContext('2d');
 function drawGauge(){
   const f=S.fuel/S.cap,low=f<.2&&S.t*3%2<1;
-  $('fuellbl').textContent='Fuel '+Math.ceil(f*100)+'%';$('fuellbl').style.color=low?'#a81c08':'';
+  $('fuellbl').textContent=f<.25?'Low fuel '+Math.ceil(f*100)+'%':'';$('fuellbl').style.color=low?'#a81c08':'';
   $('fuelfill').style.width=(f*100).toFixed(1)+'%';$('fuelfill').style.background=f<.2?'#ff4b33':'#241b52';
 }
 // the minimap shows 320 m around the bike and turns so that ahead is up; markers off the map are pinned to its edge
@@ -1841,13 +1843,13 @@ function drawMap(plan,gt){
   }
   g.strokeStyle='#fff';g.lineWidth=9;g.beginPath();plan.path.forEach(([x,z],k,p)=>k?bent(...p[k-1],x,z):g.moveTo(...at(x,z)));g.stroke();
   const dot=(x,z,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(...pin(x,z),r,0,7);g.fill()};
-  PUMPS.forEach(p=>dot(p.ox,p.oz,'#ef4444',7));
+  PUMPS.forEach(p=>(S.fuel<S.cap/3||dist(p.ox,p.oz)<60)&&dot(p.ox,p.oz,'#ef4444',7));
   if(!S.fare)hails.forEach(h=>dot(h.x,h.z,'#22c55e',7));
   if(drop){dot(drop.zx,drop.zz,'#3b82f6',11);dot(drop.zx,drop.zz,'#93c5fd',4)}
   if(S.mob)S.mob.forEach(m=>dot(m.x,m.z,'#f97316',5));
   if(S.cop)dot(S.cop.x,S.cop.z,S.t*4%1<.5?'#2563eb':'#ef4444',8);
   {const[ox,oy]=pin(OFFICE.ox,OFFICE.oz),x=clamp(ox,36,204);g.fillStyle='#ffc4d2';g.fillRect(x-32,oy-13,64,26);g.fillStyle='#241b52';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Office',x,oy+7)}
-  g.fillStyle='#ff4b33';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();
+  g.fillStyle='#ffb84d';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();
   g.moveTo(120,103);g.lineTo(131,132);g.lineTo(120,125);g.lineTo(109,132);g.closePath();g.fill();g.stroke();
   if(gt){g.font='700 22px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';const w=g.measureText(gt).width+24;g.fillStyle='#241b52e6';g.fillRect(120-w/2,206,w,34);g.fillStyle='#fff';g.fillText(gt,120,231)}
 }
@@ -1926,8 +1928,8 @@ function draw(now){
   else if(plan.ahead)gt=(S.fare?'Drop zone':'Office')+' ahead';
   else if(near)gt=(plan.side<0?'↰ Left':plan.side>0?'↱ Right':'↑ Straight')+' '+Math.max(0,Math.round(dn))+' m';
   drawMap(plan,gt);drawGauge();
-  $('light').style.display=near?'flex':'none';
-  if(near){const s=signal(nn.i,nn.j,S.dir%2);[...$('light').children].forEach((el,i)=>{if(el.tagName==='I')el.style.background=i===s.c?['#ff2d2d','#ffc400','#22e06a'][i]:'#333'});$('lightt').textContent=Math.ceil(s.left)+'s'}
+  const sl=near&&signal(nn.i,nn.j,S.dir%2);$('light').style.display=sl&&!sl.off?'flex':'none';
+  if(sl&&!sl.off){const s=sl;[...$('light').children].forEach((el,i)=>{if(el.tagName==='I'){el.style.display=i===s.c?'':'none';el.style.background=['#ff2d2d','#ffc400','#22e06a'][i]}});$('lightt').textContent=Math.ceil(s.left)+'s'}
   const canInd=nn.ok&&dn<40&&dn>-2&&S.v>9&&state==='play'&&!S.lock;
   $('hint').textContent=canInd&&plan.side?'Slow down, then steer into the turn':'';
   {const cc=S.cop&&S.cop.phase==='chase'?S.cop:null,mb=S.mob&&!cc?S.mob:null;$('chase').style.display=cc||mb?'block':'none';
