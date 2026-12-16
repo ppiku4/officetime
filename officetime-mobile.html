@@ -1852,11 +1852,12 @@ function update(dt){
   if(dist(OFFICE.zx,OFFICE.zz)<16)endDay();else if(S.time<=-ABSENT)endDay(1);
 
 }
-function fillLabel(){const keep=S.fuel<15?0:20,u=Math.floor(Math.max(0,Math.min(S.cap-S.fuel,(S.money-keep)/2)));return u?`Fill ${u} units, ₹${u*2}`:'No cash for fuel'}
+const fuelKeep=()=>S.fuel<S.cap/3?0:20,pay=n=>{const c=Math.min(n,S.money);S.money-=c;S.bank-=n-c};
+function fillLabel(){const keep=fuelKeep(),u=Math.floor(Math.max(0,Math.min(S.cap-S.fuel,(S.money+S.bank-keep)/2)));return u?`Fill ${u} units, ₹${u*2}`:'No cash for fuel'}
 function fuelStep(dt,L,leave){
   const p=L.p;
   if(L.phase==='stop'&&Math.abs(S.v)<.5){L.phase='walk';L.t=0;L.d=p.disp.reduce((b,v)=>dist(v.x,v.z)<dist(b.x,b.z)?v:b);
-    if(S.money<10&&!S.advance){S.advance=1;S.money+=60;say('Boss sent a ₹60 salary advance',2,'#86efac')}}
+    if(S.money+S.bank<10&&!S.advance){S.advance=1;S.money+=60;say('Boss sent a ₹60 salary advance',2,'#86efac')}}
   if(L.phase==='walk'){
     L.t+=dt;const k=Math.min(1,L.t/.6),[bx,bz]=bikeSide(1.1);
     p.att.position.set(lerp(p.home.x,bx,k),0,lerp(p.home.z,bz,k));p.att.rotation.y=Math.atan2(p.home.x-bx,p.home.z-bz);
@@ -1864,8 +1865,8 @@ function fuelStep(dt,L,leave){
   }
   if(L.phase==='fill'){
     if(!leave)L.armed=1;
-    const keep=S.fuel<15?0:20,add=Math.max(0,Math.min(16*dt,S.cap-S.fuel,(S.money-keep)/2));
-    S.fuel+=add;S.money-=add*2;L.units+=add;L.cost+=add*2;S.fuelCost+=add*2;
+    const keep=fuelKeep(),add=Math.max(0,Math.min(16*dt,S.cap-S.fuel,(S.money+S.bank-keep)/2));
+    S.fuel+=add;pay(add*2);L.units+=add;L.cost+=add*2;S.fuelCost+=add*2;
     L.tick+=dt;if(L.tick>.22){L.tick=0;beep(180+Math.random()*40,.06,'triangle',.06)}
     const[fx,fz]=fwd(),tx=S.x+fx*.2,tz=S.z+fz*.2;
     const A=new THREE.Vector3(L.d.x,1.0,L.d.z),Bv=new THREE.Vector3(tx,1.2,tz),dv=Bv.clone().sub(A),len=dv.length();
@@ -1886,8 +1887,9 @@ function drawGauge(){
   $('fuelfill').style.width=(f*100).toFixed(1)+'%';$('fuelfill').style.background=f<.2?'#ff4b33':'#241b52';
 }
 // the minimap shows 320 m around the bike and turns so that ahead is up; markers off the map are pinned to its edge
-const MS=220/190; // the map shows about 190 m across
+let mapSpan=140,MS=220/140; // the map zooms out with speed: about 120 m across when stopped, 320 m at full speed
 function drawMap(plan,gt){
+  mapSpan=lerp(mapSpan,clamp(120+Math.abs(S.v)*10,120,320),.04);MS=220/mapSpan;
   const g=map;g.setTransform(1.5,0,0,1.5,0,0);g.clearRect(0,0,240,240);g.lineCap='round';
   const[ux,uz]=fwd();warp(S.x,S.z);const sx=Q[0],sz=Q[1],vx=Q[2]*ux+Q[3]*uz,vz=Q[4]*ux+Q[5]*uz,vl=Math.hypot(vx,vz),fx=vx/vl,fz=vz/vl;
   const at=(x,z)=>{warp(x,z);x=(Q[0]-sx)*MS;z=(Q[1]-sz)*MS;return[120-x*fz+z*fx,120-x*fx-z*fz]},bent=(x0,z0,x1,z1)=>{for(let k=1;k<5;k++)g.lineTo(...at(lerp(x0,x1,k/4),lerp(z0,z1,k/4)))},pin=(x,z)=>{const[a,b]=at(x,z),k=Math.min(1,104/Math.hypot(a-120,b-120));return[120+(a-120)*k,120+(b-120)*k]};
@@ -1906,7 +1908,7 @@ function drawMap(plan,gt){
   if(drop){dot(drop.zx,drop.zz,'#3b82f6',11);dot(drop.zx,drop.zz,'#93c5fd',4)}
   if(S.mob)S.mob.forEach(m=>dot(m.x,m.z,'#f97316',5));
   if(S.cop)dot(S.cop.x,S.cop.z,S.t*4%1<.5?'#2563eb':'#ef4444',8);
-  if(S.fuel<S.cap/3){const p=nearPump();if(p){const[ox,oy]=pin(p.ox,p.oz),x=clamp(ox,30,210);g.fillStyle='#ef4444';g.fillRect(x-28,oy-13,56,26);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Pump',x,oy+7)}}
+  if(S.fuel<S.cap/3){const p=nearPump();if(p&&dist(p.ox,p.oz)>30){const[ox,oy]=pin(p.ox,p.oz),x=clamp(ox,30,210);g.fillStyle='#ef4444';g.fillRect(x-28,oy-13,56,26);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Pump',x,oy+7)}}
   {const[ox,oy]=pin(OFFICE.ox,OFFICE.oz),x=clamp(ox,36,204);g.fillStyle='#ffc4d2';g.fillRect(x-32,oy-13,64,26);g.fillStyle='#241b52';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Office',x,oy+7)}
   g.fillStyle='#ffb84d';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();
   g.moveTo(120,103);g.lineTo(131,132);g.lineTo(120,125);g.lineTo(109,132);g.closePath();g.fill();g.stroke();
@@ -1964,9 +1966,14 @@ function draw(now){
   const pc=S.cop&&S.lock&&S.lock.type==='cop'&&S.cop.phase!=='pass'?S.cop:null;S.cine=lerp(S.cine||0,pc?1:0,Math.min(1,dt*2.5));
   if(pc){const l=Math.max(1,dist(pc.x,pc.z));S.cv=[(pc.x-S.x)/l,(pc.z-S.z)/l,l]}
   const cm=S.cine,[gx1,gz1,gl]=S.cv||[fx,fz,8],bx=pc?gx1:fx,bz=pc?gz1:fz,back=pc?5.6:9,off=pc?(S.off||S.lat>0?-2.5:2.5):0;
-  camera.position.x=lerp(camera.position.x,S.x-bx*back-bz*off,ck)+rnd(-k,k);
-  camera.position.z=lerp(camera.position.z,S.z-bz*back+bx*off,ck)+rnd(-k,k);
-  camera.position.y=lerp(6.4,3.1,cm)+rnd(-k,k);
+  let cx0=S.x-bx*back-bz*off,cz0=S.z-bz*back+bx*off;
+  // police stop: the low camera stands on the road (under no awning) and sees the bike and the police car past any building
+  if(pc){const sees=(x,z)=>cellSegs(x,z,true).some(q=>inSeg(q,x,z,W-1))&&[[S.x,S.z],[pc.x,pc.z]].every(([tx,tz])=>{for(let k=1;k<8;k++)if(!openAt(lerp(x,tx,k/8),lerp(z,tz,k/8)))return false;return true});
+    if(!sees(cx0,cz0))pick:for(const b of[5.6,4.2,3])for(const o of[off,-off,0,2*off,-2*off]){const x=S.x-bx*b-bz*o,z=S.z-bz*b+bx*o;if(sees(x,z)){cx0=x;cz0=z;break pick}}}
+  camera.position.x=lerp(camera.position.x,cx0,ck)+rnd(-k,k);
+  camera.position.z=lerp(camera.position.z,cz0,ck)+rnd(-k,k);
+  const cp=PUMPS.find(p=>dist(p.ox+p.nx*4.5,p.oz+p.nz*4.5)<9);S.under=lerp(S.under||0,cp?1:0,Math.min(1,dt*2.5));
+  camera.position.y=lerp(lerp(6.4,3.6,S.under),3.1,cm)+rnd(-k,k);
   for(let n=0;n<14&&!openAt(camera.position.x,camera.position.z)&&dist(camera.position.x,camera.position.z)>3;n++){camera.position.x=lerp(camera.position.x,S.x,.15);camera.position.z=lerp(camera.position.z,S.z,.15)}
   $('siren').className='hud'+(S.cop&&S.cop.phase!=='go'&&state==='play'?' on':'');
   $('slip').style.display=S.cop&&S.cop.phase==='pay'?'block':'none';$('slip').classList.toggle('paid',!!(S.cop&&S.cop.paid));
