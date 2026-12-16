@@ -78,11 +78,21 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .buy{position:static;min-width:84px;min-height:44px;border-radius:8px;background:var(--mint)}.buy:disabled{background:none;border:2px solid #241b5255;cursor:default}
 #text .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}#text .opts button{position:static;min-height:46px;padding:6px 4px;border-radius:8px;background:var(--paper);font-size:15px}
 #text .modes button{line-height:1.15}#text .modes small{display:block;font:500 12px var(--text)}#text .modes [aria-checked=true]{background:var(--ink);color:var(--paper)}
+#text .career{display:grid;gap:2px;margin:10px 0 4px;padding:8px 12px;background:var(--mint);border-radius:6px;font:600 14px/1.35 var(--text)}#text .career b{font:700 19px/1.3 var(--sign)}
+#text .twist{margin:10px 0 0;padding:8px 12px;background:var(--ink);color:var(--paper);border-radius:6px;font:600 14px/1.35 var(--text)}#text .twist b{display:block;font:700 19px/1.3 var(--sign)}
+#text .tasks{display:grid;gap:3px;margin:10px 0 4px;font:600 14px/1.35 var(--text)}#text .tasks>b{font:700 17px/1.3 var(--sign)}#text .tasks span{display:flex;justify-content:space-between;gap:8px;padding:3px 10px;border:2px dashed #241b5255;border-radius:6px}#text .tasks span.ok{border-style:solid;border-color:#17693f;background:#a9f0cf88}
+#garage .goal{margin:4px 0 8px;padding:0;font:600 14px var(--text)}#garage .goal::before{display:none}#garage .goal i{display:block;height:6px;margin-top:4px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+#garage .looks{display:flex;align-items:center;gap:7px;min-height:46px}#garage .looks span{flex:1;font-size:15px}#text .sw{position:static;width:44px;height:44px;padding:0;border-radius:50%;background:var(--sw);border:3px solid var(--paper);box-shadow:0 0 0 2px #241b5255;font:700 11px var(--text);color:#fff;text-shadow:0 0 3px #000}#text .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}#text .sw:disabled{opacity:.45}
 #text summary{font:700 18px/1.4 var(--sign);cursor:pointer;padding:8px 0 2px;border-top:3px dotted var(--ink);margin-top:8px}
 #game.touch #panel{align-items:flex-start;padding-bottom:calc(222*var(--u))}#go{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--pink),0 30px 0 8px var(--pink);width:100%;margin-top:18px;padding:15px;font-size:21px;border-radius:8px;background:var(--ink);color:var(--paper)}#go:active{background:var(--blue)}
+#loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:var(--ink);transition:opacity .35s}
+#loading.done{opacity:0;pointer-events:none}#loading h1{margin:0;font:700 44px var(--sign);letter-spacing:.5px}#loading p{margin:0;font:600 15px var(--text);color:var(--pink)}
+#loading .road{position:relative;width:220px;height:40px;border-bottom:4px solid #6d63a8}#loading svg{position:absolute;bottom:2px;left:0;width:48px;animation:ride 1.6s ease-in-out infinite alternate}
+@keyframes ride{to{transform:translateX(172px)}}@media (prefers-reduced-motion:reduce){#loading svg{animation:none;left:86px}}
 </style>
 </head>
 <body>
+<div id="loading" role="status"><h1>Officetime</h1><div class="road"><svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="10" cy="22" r="6.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="38" cy="22" r="6.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M10 22 18 12h14l6 10M22 12l-3-6h-5M30 12l4-6h5" fill="none" stroke="#a9f0cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="24" cy="5" r="3.6" fill="#facc15"/></svg></div><p>Building the city…</p></div>
 <div id="game">
   <div class="hud" id="siren"></div>
   <div class="hud" id="top"><span id="time"></span><div id="line"><i id="done"></i></div><span id="dist"></span></div>
@@ -108,7 +118,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
   <div id="panel"><div id="card"><h1>Officetime</h1><div id="text">Building the city…</div><button id="go">Clock in</button></div></div>
 </div>
 <script src="three.min.js"></script>
-<script>
+<script type="text/plain" id="main">
 const $=id=>document.getElementById(id),box=$('game');
 const touch=matchMedia('(pointer:coarse)').matches;
 box.classList.toggle('touch',touch);
@@ -1118,6 +1128,9 @@ solid(model(g=>{
   cube(.26,.11,.05,0x1c1c20,0,1.06,1.25,g);cube(.22,.08,.06,TAIL,0,1.06,1.26,g);const b=new THREE.Group();b.position.set(0,.86,1.25);b.scale.set(.62,.95,1);g.add(b);cube(.6,.24,.02,DARK,0,0,-.02,b);plate(0,0,0,b);
 }),bike);
 const RIDER={shirt:0xf8fafc,pants:0x1f2937,tie:1,helmet:GOLD,backpack:0x334155},riderM=solid(model(g=>seated(g,RIDER,0,1.08,.02,[.48,1.37,-.57])),bike);
+let painted={paint:RED,helmet:GOLD};
+function recolour(o,from,to){o.traverse(m=>{const c=m.geometry&&m.geometry.attributes.color;if(!c)return;const a=c.array,f=[from>>16,from>>8&255,from&255],t=[to>>16,to>>8&255,to&255];for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-f[0])<2&&Math.abs(a[i+1]-f[1])<2&&Math.abs(a[i+2]-f[2])<2){a[i]=t[0];a[i+1]=t[1];a[i+2]=t[2]}c.needsUpdate=true})}
+function paintLooks(){for(const k in LOOKS){const c=LOOKS[k][look[k]||0][1];if(c===painted[k])continue;if(k==='paint')bike.children.forEach(m=>m!==riderM&&m!==pushM&&recolour(m,painted[k],c));else{recolour(riderM,painted[k],c);PUSH.forEach(g=>recolour(new THREE.Mesh(g),painted[k],c))}painted[k]=c}}
 // out of fuel: five steps of a walk on the right of the bike, leaning over it with a hand on each grip
 const PUSH=[-.3,-.15,0,.15,.3].map(st=>model(g=>{
   const b=new THREE.Group(),at=(x,y,z)=>b.worldToLocal(new THREE.Vector3(x,y,z)).toArray();b.position.set(.55,0,-.06);b.rotation.set(-.16,0,.17);g.add(b);b.updateMatrixWorld();
@@ -1291,9 +1304,14 @@ function gameOver(why){
 }
 
 // ---------- state ----------
-let day=1,savings=100,fuelLeft=47,owned={}; // between days: savings, fuel in the tank, garage parts
-try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{}}}catch(e){}
-function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned})}catch(e){}}
+let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,best:{}}; // between days: savings, fuel in the tank, garage parts, career
+try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{};look=s.look||{};car={...car,...s.car}}}catch(e){}
+function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned,look,car})}catch(e){}}
+const TWISTS={boss:['Boss meeting','30 s less today, salary ×1.5',{time:-30,pay:1.5}],festival:['Festival day','Fares are 40% bigger',{fare:1.4}],jam:['Traffic jam','Heavy traffic, 30 s extra',{traffic:1.6,time:30}],bandh:['Bandh','Empty roads, 20 s less',{traffic:.3,time:-20}],rain:['Monsoon','Rain: brakes grip less, fares 20% bigger',{grip:.7,fare:1.2,rain:1}]};
+const twistOf=d=>{const k=hash(d,3,99);return d>1&&k<.45?Object.keys(TWISTS)[Math.min(4,k/.45*5|0)]:''},TW=()=>({time:0,pay:1,fare:1,traffic:1,grip:1,...(TWISTS[twistOf(day)]||[])[2]});
+const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.drops>=2],['Arrive with 30 s to spare',30,()=>S.time>=30],['No crashes',30,()=>!S.crashes],['Earn ₹150 in fares',40,()=>S.earned>=150],['No Boost today',30,()=>!S.boostT],['Arrive within 100 s',50,()=>M()[1]+TW().time-S.time<=100&&S.time>=0],['Carry a passenger',25,()=>S.drops>=1]];
+const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k,77)*TASKS.length|0];if(!o.includes(t))o.push(t)}return o};
+const RANKS=[['Clerk',200],['Senior clerk',240],['Section head',290],['Manager',350]],PROMO=5; // name, salary; PROMO on-time days per promotion
 const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
 const ABSENT=60;
 const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3]}; // name, seconds, traffic, fines, pay
@@ -1318,8 +1336,8 @@ function reset(){
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
   const[x,z]=roadPos(dir,line,a,-3.2);
   S={steerA:0,steerN:0,align:1,wheel:0,t:0,x,z,dir,line,a,lat:-3.2,yaw:yawOf(dir),v:0,turn:null,ind:0,lastNode:'',prevDn:1e9,
-    time:M()[1],money:Math.min(100,savings),bank:Math.max(0,savings-100),start:savings,cap:owned.tank?150:100,fuel:Math.max(10,fuelLeft),
-    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,
+    time:M()[1]+TW().time,money:Math.min(100,savings),bank:Math.max(0,savings-100),start:savings,cap:owned.tank?150:100,fuel:Math.max(10,fuelLeft),
+    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,
     waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
   streamChunks(true);
@@ -1364,7 +1382,7 @@ function clash(c,x,z,y,gap){
   });
 }
 function updateCars(dt){
-  const want=Math.min(30,Math.round(M()[2]*(4+(day-1)*3+14*Math.min(1,S.t/110))));
+  const want=Math.min(30,Math.round(M()[2]*TW().traffic*(4+(day-1)*3+14*Math.min(1,S.t/110))));
   if(cars.length<want)spawnCar(95,150);
   // who is inside each crossing
   const occ={};
@@ -1487,19 +1505,25 @@ function panel(title,html,btn){
 }
 const how=touch?'Hold Go to ride, or tap it once to cruise. Steer with the arrows. Slow down before corners.<br>Brake stops the bike and ends cruising. Double-tap it to reverse.<br>When a green button such as Pick up or Chase the thief pops up, tap it.'
   :'W or ↑ to go, S or ↓ to brake, A and D or ← and → to steer. Slow down before corners.<br>Once stopped, double-tap S to reverse.<br>Space or Shift to boost, H for the horn, M for sound, Esc to pause.<br>When a green button such as Pick up or Chase the thief pops up, press F.';
-const stub=()=>`<div class="stub"><span>Day ${day}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
+const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
+const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
 const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#ffb84d','Boost is faster but burns fuel three times as fast. The horn makes people on a crossing step aside.')
-  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Pay: ₹${200*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
+  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
 const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
-function menu(){panel('Officetime',stub()+modes()+(day>1?garage()+fold(0):rules()),'Clock in')}
+function menu(){panel('Officetime',stub()+modes()+today()+(day>1?garage()+fold(0):rules()),'Clock in')}
 $('go').onclick=()=>{
   sound();$('go').blur();renderer.domElement.tabIndex=0;renderer.domElement.focus();window.focus();$('panel').style.display='none';
-  if(state!=='paused'){cruiseOff();reset();say('Day '+day+': reach the office!',2.5)}
+  if(state!=='paused'){cruiseOff();reset();setRain(TW().rain);say((TWISTS[twistOf(day)]||['Day '+day])[0]+': reach the office!',2.5)}
   for(const k in keys)keys[k]=false;
   state='play';
 };
-const garage=()=>'<div id="garage"><b>Garage</b>'+Object.entries(PARTS).map(([k,[name,does,cost]])=>`<div><span>${name}<small>${does}</small></span>${owned[k]?'<i>Fitted</i>':`<button class="buy" data-k="${k}" aria-label="Buy ${name}, ₹${cost}"${savings<cost?' disabled':''}>₹${cost}</button>`}</div>`).join('')+'</div>';
+const LOOKS={paint:[['Red',0xe11d48,0],['Blue',0x2563eb,300],['Green',0x15803d,300],['Black',0x1f2937,500]],helmet:[['Yellow',0xfacc15,0],['White',0xf8fafc,150],['Orange',0xf97316,150],['Blue',0x1d4ed8,150]]};
+const nextPart=()=>{const p=Object.entries(PARTS).filter(([k,v])=>!owned[k]).sort((a,b)=>a[1][2]-b[1][2])[0];return p&&savings<p[1][2]?`<p class="goal">₹${p[1][2]-savings} more for ${p[1][0]}<i style="width:${savings/p[1][2]*100}%"></i></p>`:''};
+const looks=()=>Object.entries(LOOKS).map(([k,l])=>`<div class="looks"><span>${k==='paint'?'Bike paint':'Helmet'}</span>${l.map(([n,c,cost],i)=>{const has=!cost||owned[k+i],on=(look[k]||0)===i;return `<button class="sw" data-l="${k},${i}" style="--sw:#${c.toString(16).padStart(6,'0')}" aria-pressed="${on}" aria-label="${n}${has?'':', ₹'+cost}"${!has&&savings<cost?' disabled':''}>${has?'':'₹'+cost}</button>`}).join('')}</div>`).join('');
+const garage=()=>'<div id="garage"><b>Garage</b>'+nextPart()+Object.entries(PARTS).map(([k,[name,does,cost]])=>`<div><span>${name}<small>${does}</small></span>${owned[k]?'<i>Fitted</i>':`<button class="buy" data-k="${k}" aria-label="Buy ${name}, ₹${cost}"${savings<cost?' disabled':''}>₹${cost}</button>`}</div>`).join('')+looks()+'</div>';
+paintLooks();
 $('text').onclick=e=>{
+  const lk=e.target.closest('[data-l]');if(lk){const[k,i]=lk.dataset.l.split(','),cost=LOOKS[k][i][2];if(cost&&!owned[k+i]){if(savings<cost)return;savings-=cost;owned[k+i]=1;beep(880,.2)}look[k]=+i;paintLooks();save();state==='end'?lk.closest('#garage').outerHTML=garage():menu();return}
   const md=e.target.closest('[data-m]');if(md){mode=md.dataset.m;try{localStorage.officetimeMode=mode}catch(x){}menu();return}
   const o=e.target.dataset.o;if(o==='mute')toggleMute();if(o==='restart'){state='menu';$('go').click()}if(o==='quit'){state='menu';reset();menu()}
   const k=e.target.dataset.k;if(!k||owned[k]||savings<PARTS[k][2])return;
@@ -1508,15 +1532,22 @@ $('text').onclick=e=>{
 };
 function endDay(absent){
   state='end';
-  const late=Math.max(0,-S.time),salary=absent?0:Math.max(0,Math.round((200-late*3)*M()[4])),bonus=late?0:Math.round(S.time),start=S.start;
+  const late=Math.max(0,-S.time),full=Math.round(RANKS[car.rank][1]*M()[4]*TW().pay),salary=absent?0:Math.max(0,Math.round((RANKS[car.rank][1]-late*3)*M()[4]*TW().pay)),tk=tasks().map(t=>[...t,!absent&&t[2]()]),tpay=tk.reduce((s,t)=>s+(t[3]?t[1]:0),0),bonus=late?0:Math.round(S.time),start=S.start;
   if(S.fare){S.fare=null;clearDrop()}
-  savings=Math.max(0,Math.round(S.bank+S.money+salary+bonus-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;save();
+  savings=Math.max(0,Math.round(S.bank+S.money+salary+bonus+tpay-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;
+  const took=Math.round(M()[1]+TW().time-S.time),old=car.best[mode],r0=car.rank;let news='';
+  if(absent){car.rank=Math.max(0,car.rank-1);car.prog=0;car.streak=0;if(r0)news='Down to '+RANKS[car.rank][0]}
+  else if(late)car.streak=0;
+  else{car.streak++;if(!(old<=took))car.best[mode]=took;if(car.rank<RANKS.length-1&&++car.prog>=PROMO){car.rank++;car.prog=0;news='Promoted to '+RANKS[car.rank][0]+'!'}}
+  save();
+  const next=car.rank<RANKS.length-1?`${RANKS[car.rank+1][0]} after ${PROMO-car.prog} more on-time day${PROMO-car.prog>1?'s':''}`:'Top rank',
+    career=`<div class="career">${news?`<b>${news}</b>`:''}<span>${RANKS[car.rank][0]}: ${next}</span>${car.streak>1?`<span>On time ${car.streak} days in a row</span>`:''}${absent?'':`<span>Today ${took} s${old?`, best ${Math.min(old,took)} s${!late&&took<old?' (new best)':''}`:''}</span>`}</div>`;
   const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
   panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
     <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div><table>
-    ${row(absent?'Salary, too late for work':late?'Salary, cut for lateness':'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Fares earned',S.earned)}
+    ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
     ${got('Fines and repairs',S.fines,'−')}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
-    <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${garage()}`,'Next day');
+    <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${career}<div class="tasks">${tk.map(t=>`<span class="${t[3]?'ok':''}">${t[0]}<b>${t[3]?'+₹'+t[1]:'missed'}</b></span>`).join('')}</div>${garage()}`,'Next day');
 }
 
 // ---------- input ----------
@@ -1539,7 +1570,7 @@ for(const id of['left','right','brake','boost','gas']){
 }
 // a mouse player gets the on-screen buttons too
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!touch&&state==='play')box.classList.add('mouse')});
-const pause=()=>{if(state==='play'){state='paused';panel('Paused',stub()+`<div class="opts"><button data-o="restart">Restart day</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+fold(0),'Resume')}};
+const pause=()=>{if(state==='play'){state='paused';panel('Paused',stub()+`<div class="opts"><button data-o="restart">Restart day</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+today()+fold(0),'Resume')}};
 $('pause').onclick=pause;
 $('horn').addEventListener('pointerdown',e=>{e.preventDefault();horn()});
 addEventListener('keydown',e=>{
@@ -1573,13 +1604,13 @@ function walker(m,fx,fz,tx,tz,dur,o={}){m.position.set(fx,0,fz);m.rotation.y=Mat
 function board(h){
   hails.splice(hails.indexOf(h),1);removeHail(h);
   const t=h.t,d=makeDrop(h.zx,h.zz);
-  S.fare={t,name:t.name,pay:Math.round((25+d*.16)*t.fare),pat:Math.round((d/8+30)*t.pat),patMax:0,crashes:0,slow:t.slow};
+  S.fare={t,name:t.name,pay:Math.round((25+d*.16)*t.fare*TW().fare),pat:Math.round((d/8+30)*t.pat),patMax:0,crashes:0,slow:t.slow};
   S.fare.patMax=S.fare.pat;S.lock=null;
   say(`${t.name} on board, ₹${S.fare.pay}`,2);beep(880,.15);
 }
 function alight(){
   const f=S.fare,ok=!f.crashes&&f.pat/f.patMax>.35,tip=ok?Math.round(f.pay*.25):0,pay=Math.max(10,f.pay-f.crashes*15)+tip;
-  S.money+=pay;S.earned+=pay;
+  S.money+=pay;S.earned+=pay;S.drops++;
   const[sx,sz]=bikeSide(.9);walker(new THREE.Mesh(f.t.walk,plainMat),sx,sz,drop.x,drop.z,.9,{remove:1});scene.add(actors[actors.length-1].m);
   S.fare=null;clearDrop();S.lock=null;
   say(tip?`Fare +₹${pay} (tip ₹${tip})`:`Fare +₹${pay}`,1.8,'#86efac');beep(990,.15);
@@ -1656,6 +1687,7 @@ function update(dt){
   if(dry&&off0<1&&S.off===1)say('Push the bike to a pump',2,'#fbbf24');
   const swap=dry?S.off<1:S.off>0; // getting off or on
   const gas=(userGas||boosting)&&!L&&!swap,userBrake=keys.KeyS||keys.ArrowDown||held.brake,_c=userBrake&&cruiseOff(),roll=L&&L.roll,brake=!roll&&(!!L||userBrake||swap&&Math.abs(S.v)<3.5);
+  if(boosting)S.boostT+=dt;
   let vmax=S.fuel<=0?3.15:boosting?(owned.engine?34:30):owned.engine?25:22;if(S.fare&&S.fare.slow)vmax*=.9;
   const wasRough=S.rough;S.rough=roughAt(S.x,S.z);
   if(S.rough){vmax=Math.min(vmax,boosting?ROUGHV*1.3:ROUGHV);}
@@ -1674,7 +1706,7 @@ function update(dt){
     else{const pull=(boosting?16:10)*(1-S.v/vmax);S.v=Math.min(Math.max(S.v,vmax),S.v+(pull-(S.v>vmax?fric:0))*dt);if(S.v>vmax)S.v=Math.max(vmax,S.v-fric*dt)}
   }
   else if(rev)S.v=Math.max(S.fuel>0?-5:-2,S.v-4*dt);
-  else{const dec=(brake?(owned.brakes?34:24):fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
+  else{const dec=(brake?(owned.brakes?34:24)*TW().grip:fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
   const moved=S.v*dt;
   S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting?.07:.026)*(S.fare?1.15:1));
   if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel!',2,'#fbbf24')}
@@ -1693,7 +1725,7 @@ function update(dt){
     else if(!S.bump){S.bump=.16;if(sp>9){S.bump=.6;S.v=Math.sign(S.v)*Math.max(8,sp*.55);S.shake=.6;beep(90,.15)}}
     nn=nextNode(S.dir,S.line,S.a);dn=nn.na-S.a;key=nn.i+','+nn.j;
     const aligned=S.align>.9&&Math.abs(S.lat)<W;
-    if(aligned&&nn.ok&&S.prevDn>STOP&&S.prevDn<1e8&&dn<=STOP&&S.v>0&&signal(nn.i,nn.j,S.dir%2).c===0){S.ranRed=S.t;fine(20,'Red light fine!');if(++S.reds>=3&&!S.cop)startCop()}
+    if(aligned&&nn.ok&&S.prevDn>STOP&&S.prevDn<1e8&&dn<=STOP&&S.v>0&&signal(nn.i,nn.j,S.dir%2).c===0){S.ranRed=S.t;S.redN++;fine(20,'Red light fine!');if(++S.reds>=3&&!S.cop)startCop()}
     S.prevDn=aligned?dn:1e9;
   }
   // locks: pick-up, drop, refuel
@@ -1848,6 +1880,9 @@ function drawMap(plan,gt){
   if(gt){g.font='700 22px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';const w=g.measureText(gt).width+24;g.fillStyle='#241b52e6';g.fillRect(120-w/2,206,w,34);g.fillStyle='#fff';g.fillText(gt,120,231)}
 }
 const tmpC=new THREE.Color();
+const rain=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xc9d6f2,transparent:true,opacity:.7,fog:false}));rain.userData.raw=1;rain.visible=false;rain.frustumCulled=false;scene.add(rain);
+{const p=new Float32Array(1500*6);for(let i=0;i<1500;i++){const x=Math.random()*40-20,y=Math.random()*20,z=Math.random()*40-20;p.set([x,y,z,x+.06,y+1.3,z],i*6)}rain.geometry.setAttribute('position',new THREE.BufferAttribute(p,3))}
+function setRain(on){rain.visible=!!on;scene.fog.color.set(on?0x9aa3b8:SKY);scene.fog.near=on?25:60;sun.intensity=on?.38:.74;sky.material.color.set(on?0x9ca3b4:0xffffff)}
 function draw(now){
   const t=now/1000,dt=Math.min(.05,t-(draw.t||t));draw.t=t;
   if(state==='play')streamChunks();
@@ -1939,7 +1974,7 @@ function draw(now){
   if(S.msgT<=0)$('msg').textContent='';
   if(gain&&state==='play'){osc.frequency.value=45+Math.abs(S.v)*4;gain.gain.value=S.fuel>0&&!muted?.022:0}
   const{x:cx,z:cz}=camera.position;warp(cx,cz);camera.position.x=Q[0];camera.position.z=Q[1];warp(S.x+lerp(fx*9,gx1*gl*.55,cm),S.z+lerp(fz*9,gz1*gl*.55,cm));camera.lookAt(Q[0],lerp(1,1.1,cm),Q[1]);sky.position.copy(camera.position);
-  renderer.render(scene,camera);camera.position.x=cx;camera.position.z=cz;
+  rain.visible&&rain.position.set(camera.position.x,camera.position.y-12-now*.025%2,camera.position.z);renderer.render(scene,camera);camera.position.x=cx;camera.position.z=cz;
 }
 reset();menu();
 // fixed-step game clock: the game runs at the same speed whatever the frame rate
@@ -1959,6 +1994,9 @@ renderer.setAnimationLoop(now=>{
   if(fT>2){fps=fN/fT;fN=fT=0;$('fps').textContent=Math.round(fps)+' fps';
     if(state==='play'&&fps<38&&quality>0)setQuality(quality-1)}
 });
+// first frame drawn: fade the loading screen out
+requestAnimationFrame(()=>requestAnimationFrame(()=>{const l=$('loading');l.classList.add('done');setTimeout(()=>l.remove(),400)}));
 </script>
+<script>requestAnimationFrame(()=>setTimeout(()=>{const s=document.createElement('script');s.text=document.getElementById('main').text;document.body.appendChild(s)},20))</script>
 </body>
 </html>
