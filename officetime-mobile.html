@@ -76,7 +76,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 #text table{width:100%;border-collapse:collapse;margin-top:8px;font-size:16px}#text td{padding:3px 0}#text td+td{text-align:right}#text .sum td{font:700 22px/1.4 var(--sign);border-top:3px dotted var(--ink);padding-top:9px}#text tr:nth-last-child(2) td{padding-bottom:9px}
 #garage{border-top:3px dotted var(--ink);margin-top:10px;padding-top:9px}#garage>b{font:700 19px/1.4 var(--sign)}#garage>div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px}#garage small{display:block;font-size:13px}#garage i{font:700 16px var(--sign);padding:0 8px}.stub+#garage{border:0;margin:0;padding:0}
 .buy{position:static;min-width:84px;min-height:44px;border-radius:8px;background:var(--mint)}.buy:disabled{background:none;border:2px solid #241b5255;cursor:default}
-#text .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}#text .opts button{position:static;min-height:46px;padding:6px 4px;border-radius:8px;background:var(--paper);font-size:15px}
+#text .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}#text .modes{grid-template-columns:repeat(2,1fr)}#text .opts button{position:static;min-height:46px;padding:6px 4px;border-radius:8px;background:var(--paper);font-size:15px}
 #text .modes button{line-height:1.15}#text .modes small{display:block;font:500 12px var(--text)}#text .modes [aria-checked=true]{background:var(--ink);color:var(--paper)}
 #text .career{display:grid;gap:2px;margin:10px 0 4px;padding:8px 12px;background:var(--mint);border-radius:6px;font:600 14px/1.35 var(--text)}#text .career b{font:700 19px/1.3 var(--sign)}
 #text .twist{margin:10px 0 0;padding:8px 12px;background:var(--ink);color:var(--paper);border-radius:6px;font:600 14px/1.35 var(--text)}#text .twist b{display:block;font:700 19px/1.3 var(--sign)}
@@ -1320,7 +1320,8 @@ const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k
 const RANKS=[['Clerk',200],['Senior clerk',240],['Section head',290],['Manager',350]],PROMO=5; // name, salary; PROMO on-time days per promotion
 const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
 const ABSENT=60;
-const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3]}; // name, seconds, traffic, fines, pay
+const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3],chaos:['Anything goes',180,1.2,1,1]}; // name, seconds, traffic, fines, pay; in chaos crashes are free
+const CHAOS=()=>mode==='chaos';
 let mode='normal';try{if(MODES[localStorage.officetimeMode])mode=localStorage.officetimeMode}catch(e){}
 const M=()=>MODES[mode],F=n=>Math.round(n*M()[3]); // seconds late after which the day is over
 let S={t:0},state='menu';
@@ -1387,7 +1388,17 @@ function clash(c,x,z,y,gap){
     return[...A,...B].every(n=>Math.abs(dx*n[0]+dz*n[1])<half(c,A,n)+half(o,B,n)+gap);
   });
 }
+// a hit car slides and spins away from the bike, stops, then straightens back into its lane
+function knock(c){const[fx,fz]=fwd(),s=clamp(Math.abs(S.v)*(CHAOS()?.7:.45),2,9)*Math.min(1,5/c.len),dx=c.x-S.x,dz=c.z-S.z,
+  sd=Math.sign(-fz*dx+fx*dz)||(Math.random()<.5?-1:1),g=Math.sign(S.v||1)*.35; // mostly sideways, so the bike gets past
+  c.hit={t:S.t,vx:(-fz*sd*.85+fx*g)*s,vz:(fx*sd*.85+fz*g)*s,spin:(Math.random()<.5?-1:1)*s*.35,ox:0,oz:0,oy:0};
+  c.v=0;debris(c);slowUntil=performance.now()+260;setTimeout(()=>{beep(300,.18,'square',.04);beep(300,.18,'square',.04);setTimeout(()=>beep(300,.3,'square',.04),220)},300)}
+function updateHits(dt){for(const c of cars){const k=c.hit;if(!k)continue;const age=S.t-k.t;
+  if(age<.9){k.ox+=k.vx*dt;k.oz+=k.vz*dt;k.oy+=k.spin*dt;const f=Math.exp(-3*dt);k.vx*=f;k.vz*=f;k.spin*=f}
+  else if(age<2.6){const f=1-Math.min(1,dt*2.2);k.ox*=f;k.oz*=f;k.oy*=f}else c.hit=null;
+  if(c.hit)c.v=0}}
 function updateCars(dt){
+  updateHits(dt);
   const want=Math.min(30,Math.round(M()[2]*TW().traffic*(4+(day-1)*3+14*Math.min(1,S.t/110))));
   if(cars.length<want)spawnCar(95,150);
   // who is inside each crossing
@@ -1421,7 +1432,7 @@ function updateCars(dt){
       if(S.cop&&S.cop.p1&&S.cop.phase!=='go'){const[pa,pl]=toRoad(c.d,c.line,S.cop.x,S.cop.z);if(Math.abs(pl-c.lat)<3.1&&pa>c.a)room=Math.min(room,pa-2.4-(c.a+c.len/2))}
       for(const p of peds)if(p.vis){const[pa,pl]=toRoad(c.d,c.line,p.x,p.z);if(Math.abs(pl-c.lat)<1.8&&pa>c.a)room=Math.min(room,pa-1-(c.a+c.len/2))}
       const tv=Math.min((bumpAt(c.x,c.z)<5?4:c.vmax*(roughAt(c.x,c.z)?.5:1)),Math.sqrt(2*8*Math.max(0,room-.4)));
-      c.v+=clamp(tv-c.v,-16*dt,5*dt);c.v=Math.max(0,c.v);
+      c.v+=clamp(tv-c.v,-16*dt,5*dt);c.v=c.hit?0:Math.max(0,c.v);
       c.a+=Math.min(c.v*dt,Math.max(0,room));
       c.block=byPlayer&&c.v<.5?c.block+dt:0;
       if(c.block>2.5){c.block=-3;if(Math.hypot(c.rx-S.x,c.rz-S.z)<30)horn()}
@@ -1437,7 +1448,7 @@ function updateCars(dt){
     const T=c.turn;if(!T)continue;
     const nx=c.x+Math.sin(-T.yaw)*2.5,nz=c.z-Math.cos(T.yaw)*2.5;
     const blocked=peds.some(p=>p.vis&&Math.hypot(p.x-nx,p.z-nz)<2.5)||Math.hypot(S.x-nx,S.z-nz)<2.2;
-    c.v=blocked?0:Math.min(c.v+5*dt,7.5);
+    c.v=blocked||c.hit?0:Math.min(c.v+5*dt,7.5);
     const dphi=Math.min(Math.PI/2-T.phi,c.v*dt/T.r),ang=-T.side*dphi,ox=c.x-T.cx,oz=c.z-T.cz,co=Math.cos(ang),si=Math.sin(ang);
     const nx2=T.cx+ox*co+oz*si,nz2=T.cz-ox*si+oz*co;
     // long vehicles swing wide: wait for whoever is in the way, but never long enough to jam the crossing
@@ -1496,6 +1507,12 @@ function beep(f,t,type='square',vol=.08){
   g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);
   o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t);
 }
+const bits=[...Array(18)].map((_,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.16,.06,.12),new THREE.MeshLambertMaterial({color:[0xbfd8e8,0x2a2a30,0xff9f1c,0xd5d9df][i%4]}));m.visible=false;scene.add(m);return m});
+function debris(c){let n=0;for(const b of bits){if(b.visible&&n<9)continue;if(n++>=9)break;const a=Math.random()*6.28;b.visible=true;b.position.set((c.x+S.x)/2,.9,(c.z+S.z)/2);b.userData.v=[Math.cos(a)*(2+Math.random()*3),3+Math.random()*3,Math.sin(a)*(2+Math.random()*3)];b.userData.t=1.2}}
+function moveBits(dt){for(const b of bits)if(b.visible){const v=b.userData.v;v[1]-=14*dt;b.position.x+=v[0]*dt;b.position.y=Math.max(.04,b.position.y+v[1]*dt);b.position.z+=v[2]*dt;if(b.position.y<=.04){v[0]*=.8;v[2]*=.8;v[1]=Math.abs(v[1])*.3}b.rotation.x+=v[0]*dt;b.rotation.z+=v[2]*dt;if((b.userData.t-=dt)<=0)b.visible=false}}
+let noiseBuf;function crunch(){if(!ac||muted){return}if(!noiseBuf){noiseBuf=ac.createBuffer(1,ac.sampleRate*.4,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5)}
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type='lowpass';f.frequency.value=1400;g.gain.value=.5;s.connect(f).connect(g).connect(ac.destination);s.start();beep(70,.35,'square',.08)}
+let slowUntil=0;
 const horn=()=>{S.hornT=S.t;beep(330,.35,'square',.05);beep(415,.35,'square',.05)};
 const whistle=()=>{beep(2400,.15,'sine',.1);setTimeout(()=>beep(2400,.35,'sine',.1),180)};
 
@@ -1513,10 +1530,11 @@ const how=touch?'Hold Go to ride, or tap it once to cruise. Steer with the arrow
   :'W or ↑ to go, S or ↓ to brake, A and D or ← and → to steer. Slow down before corners.<br>Once stopped, double-tap S to reverse.<br>Space or Shift to boost, H for the horn, M for sound, Esc to pause.<br>When a green button such as Pick up or Chase the thief pops up, press F.';
 const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
 const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
+const chaosRule=()=>CHAOS()?`<div class="twist"><b>Anything goes</b>Crashes cost nothing: shove cars out of your way. Red lights, pedestrians and the police still count.</div>`:'';
 const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#ffb84d','Boost is faster but burns fuel three times as fast. The horn makes people on a crossing step aside.')
-  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
+  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
 const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
-function menu(){panel('Officetime',stub()+modes()+today()+(day>1?garage()+fold(0):rules()),'Clock in')}
+function menu(){panel('Officetime',stub()+modes()+chaosRule()+today()+(day>1?garage()+fold(0):rules()),'Clock in')}
 $('go').onclick=()=>{
   sound();$('go').blur();renderer.domElement.tabIndex=0;renderer.domElement.focus();window.focus();$('panel').style.display='none';
   if(state!=='paused'){cruiseOff();reset();setRain(TW().rain);say((TWISTS[twistOf(day)]||['Day '+day])[0]+': reach the office!',2.5)}
@@ -1552,7 +1570,7 @@ function endDay(absent){
   panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
     <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div><table>
     ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
-    ${got('Fines and repairs',S.fines,'−')}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
+    ${got('Fines and repairs',S.fines,'−')}${S.shoved?row('Cars shoved aside',S.shoved):''}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
     <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${career}<div class="tasks">${tk.map(t=>`<span class="${t[3]?'ok':''}">${t[0]}<b>${t[3]?'+₹'+t[1]:'missed'}</b></span>`).join('')}</div>${garage()}`,'Next day');
 }
 
@@ -1801,10 +1819,11 @@ function update(dt){
   for(const c of cars){
     const[ca,cl]=toRoad(c.d,c.line,S.x,S.z),da=c.turn?0:ca-c.a,dl=c.turn?9:cl-c.lat,side=Math.sign(da);
     const hit=c.turn?Math.hypot(c.x-S.x,c.z-S.z)<c.w/2+.6:Math.abs(da)<c.len/2+.7&&Math.abs(dl)<c.w/2+.4;
-    if(S.safe<=0&&hit){
-      S.v=-1.5*Math.sign(S.v||1);S.crashT=S.t;S.safe=2;S.shake=1;take(F(10));buzz(120);S.crashes++;
+    if(S.safe<=0&&hit&&!c.hit){
+      knock(c);S.crashT=S.t;S.safe=CHAOS()?.35:2;S.shake=1;buzz(120);S.crashes++;
+      if(CHAOS()){S.v*=.8;S.shoved=(S.shoved||0)+1}else{S.v=-1.5*Math.sign(S.v||1);take(F(10))}
       if(!S.turn)S.lat=clamp(S.lat+((!c.turn&&c.d===S.dir)?Math.sign(S.lat-c.lat)||1:0)*.8,-6,6);
-      cashPop(-F(10));beep(90,.4);
+      if(!CHAOS())cashPop(-F(10));crunch();
       if(S.fare&&++S.fare.crashes>=3)jumpOff('Rider got scared and jumped off');
     }
     if(c.side&&side!==c.side&&Math.abs(dl)<c.w/2+1.5&&S.v>14&&S.safe<=0){S.money+=5;S.earned+=5;cashPop(5);beep(620,.08)}
@@ -1890,6 +1909,7 @@ const rain=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasic
 {const p=new Float32Array(1500*6);for(let i=0;i<1500;i++){const x=Math.random()*40-20,y=Math.random()*20,z=Math.random()*40-20;p.set([x,y,z,x+.06,y+1.3,z],i*6)}rain.geometry.setAttribute('position',new THREE.BufferAttribute(p,3))}
 function setRain(on){rain.visible=!!on;scene.fog.color.set(on?0x9aa3b8:SKY);scene.fog.near=on?25:60;sun.intensity=on?.38:.74;sky.material.color.set(on?0x9ca3b4:0xffffff)}
 function draw(now){
+  moveBits(Math.min(.05,(now-(draw.last||now))/1000));draw.last=now;
   const t=now/1000,dt=Math.min(.05,t-(draw.t||t));draw.t=t;
   if(state==='play')streamChunks();
   // bike
@@ -1910,7 +1930,7 @@ function draw(now){
   for(const c of cars){
     c.rx=lerp(c.rx,c.x,Math.min(1,dt*14));c.rz=lerp(c.rz,c.z,Math.min(1,dt*14));
     let dy=(c.turn?c.turn.yaw:yawOf(c.d))-c.ry;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.ry+=dy*Math.min(1,dt*14);
-    c.m.position.set(c.rx,Math.max(0,.16-.05*bumpAt(c.rx,c.rz)),c.rz);c.m.rotation.y=c.ry;
+    const k=c.hit,age=k?S.t-k.t:9;c.m.position.set(c.rx+(k?k.ox:0),Math.max(0,.16-.05*bumpAt(c.rx,c.rz))+(age<.45?Math.sin(age/.45*Math.PI)*.35:0),c.rz+(k?k.oz:0));c.m.rotation.y=c.ry+(k?k.oy:0);
   }
   // signals
   lampInfo.forEach((l,k)=>{const s=signal(l.i,l.j,l.axis).c;lampMesh.setColorAt(k,s===l.c?LAMPON[l.c]:LAMPOFF)});
@@ -1992,9 +2012,9 @@ function setQuality(q){
   resize();
 }
 renderer.setAnimationLoop(now=>{
-  const real=Math.min(.25,(now-last)/1000);last=now;
+  let real=Math.min(.25,(now-last)/1000);last=now;
   // advance by the real frame time every frame, split into small steps so slow frames stay accurate
-  if(state==='play'&&real>0){const n=Math.ceil(real/(1/60)-1e-6),st=real/n;for(let k=0;k<n&&state==='play';k++)update(st)} // the day can end in any step
+  if(state==='play'&&real>0){if(now<slowUntil)real*=.35;const n=Math.ceil(real/(1/60)-1e-6),st=real/n;for(let k=0;k<n&&state==='play';k++)update(st)} // the day can end in any step
   draw(now);
   fN++;fT+=real;
   if(fT>2){fps=fN/fT;fN=fT=0;$('fps').textContent=Math.round(fps)+' fps';
