@@ -885,10 +885,16 @@ function fillStreet(s,g){
 }
 // a chunk is one block plus its top and left street segments, its top-left crossing and maybe a petrol pump
 const chunks=new Map(),lampInfo=[];let lampsDirty=true;
+// which blocks have a pump is fixed by the hash, so the nearest one can be found without loading it
+const hasPump=(bi,bj)=>bi>=0&&bi<NX-1&&bj>=0&&bj<NZ-1&&!closed(bi,bj,1)&&hash(bi,bj,5)<.25&&!(bi===MID&&bj===MID);
+const pumpSpots=new Map();
+function nearPump(){const bi=above(XS,S.x)-1,bj=above(ZS,S.z)-1,k=bi+','+bj;if(nearPump.k===k)return nearPump.p;let best=null;
+  for(let i=bi-7;i<=bi+7;i++)for(let j=bj-7;j<=bj+7;j++)if(hasPump(i,j)){const key=i+','+j,p=pumpSpots.get(key)||lot(lerp(XS[i],XS[i+1],.5),ZS[j],0,1);pumpSpots.set(key,p);const d=Math.abs(p.zx-S.x)+Math.abs(p.zz-S.z);if(!best||d<best.d)best={p,d}}
+  nearPump.k=k;return nearPump.p=best&&best.p}
 function buildChunk(bi,bj){
   seed=hash(bi,bj,9)*4294967296|0;
   const ch={bi,bj,meshes:[],lamps:[]};
-  if(bi>=0&&bi<NX-1&&bj>=0&&bj<NZ-1&&!closed(bi,bj,1)&&hash(bi,bj,5)<.25&&!(bi===MID&&bj===MID)){
+  if(hasPump(bi,bj)){
     const p=lot(lerp(XS[bi],XS[bi+1],.5),ZS[bj],0,1);
     ch.res={x:p.ox+p.nx*5,z:p.oz+p.nz*5,r:9};reserved.push(ch.res);
     p.m=place(stationGeo,p);p.m.add(new THREE.Mesh(stationSignGeo,stationSignMat));
@@ -1673,7 +1679,8 @@ function stepTurn(dt){
     S.lat=clamp(S.lat,-6,6);S.yaw=yawOf(S.dir);S.turn=null;S.prevDn=nextNode(S.dir,S.line,S.a).na-S.a;
   }
 }
-function target(){return S.fare&&drop?drop:OFFICE}
+const toPump=()=>S.fuel<=0&&!S.lock&&nearPump();
+function target(){return toPump()||(S.fare&&drop?drop:OFFICE)}
 function gps(){
   const T=target(),nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,[ta,tl]=toRoad(S.dir,S.line,T.zx,T.zz);
   if(Math.abs(tl)<9&&ta>S.a-8&&ta<nn.na)return{side:0,ahead:true,dn,len:ta-S.a,path:[[S.x,S.z],[T.zx,T.zz]]};
@@ -1893,6 +1900,7 @@ function drawMap(plan,gt){
   if(drop){dot(drop.zx,drop.zz,'#3b82f6',11);dot(drop.zx,drop.zz,'#93c5fd',4)}
   if(S.mob)S.mob.forEach(m=>dot(m.x,m.z,'#f97316',5));
   if(S.cop)dot(S.cop.x,S.cop.z,S.t*4%1<.5?'#2563eb':'#ef4444',8);
+  if(S.fuel<S.cap/3){const p=nearPump();if(p){const[ox,oy]=pin(p.ox,p.oz),x=clamp(ox,30,210);g.fillStyle='#ef4444';g.fillRect(x-28,oy-13,56,26);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Pump',x,oy+7)}}
   {const[ox,oy]=pin(OFFICE.ox,OFFICE.oz),x=clamp(ox,36,204);g.fillStyle='#ffc4d2';g.fillRect(x-32,oy-13,64,26);g.fillStyle='#241b52';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Office',x,oy+7)}
   g.fillStyle='#ffb84d';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();
   g.moveTo(120,103);g.lineTo(131,132);g.lineTo(120,125);g.lineTo(109,132);g.closePath();g.fill();g.stroke();
@@ -1967,14 +1975,14 @@ function draw(now){
   else $('fare').style.display='none';
   const plan=gps(),td=Math.round(plan.len);
   if(S.legF!==S.fare){S.legF=S.fare;S.leg=0}S.leg=Math.max(S.leg||0,td,1);
-  $('dist').innerHTML=(S.fare?'Drop-off':'Office')+'<br>'+td+' m';$('line').style.setProperty('--lc',S.fare?'#7fa6ff':'#ffc4d2');$('done').style.width=(100-td/S.leg*100).toFixed(1)+'%';
+  const tp=toPump();$('dist').innerHTML=(tp?'Pump':S.fare?'Drop-off':'Office')+'<br>'+td+' m';$('line').style.setProperty('--lc',S.fare?'#7fa6ff':'#ffc4d2');$('done').style.width=(100-td/S.leg*100).toFixed(1)+'%';
   let nh=null;if(!S.fare)for(const h of hails){const d=dist(h.zx,h.zz);if(!nh||d<nh.d)nh={d,h}}
   const dz=drop?dist(drop.zx,drop.zz):1e9,pp=PUMPS.reduce((b,p)=>!b||dist(p.zx,p.zz)<dist(b.zx,b.zz)?p:b,null),pd=pp?dist(pp.zx,pp.zz):1e9;
   $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':''):pd<60&&S.fuel<S.cap-2&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':''):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':''):'';
   const nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,near=nn.ok&&dn<70&&!S.turn&&state==='play';
   let gt='';
   if(S.turn)gt=S.turn.side<0?'↰ Left':'↱ Right';
-  else if(plan.ahead)gt=(S.fare?'Drop zone':'Office')+' ahead';
+  else if(plan.ahead)gt=(tp?'Pump':S.fare?'Drop zone':'Office')+' ahead';
   else if(near)gt=(plan.side<0?'↰ Left':plan.side>0?'↱ Right':'↑ Straight')+' '+Math.max(0,Math.round(dn))+' m';
   drawMap(plan,gt);drawGauge();
   const sl=near&&signal(nn.i,nn.j,S.dir%2);$('light').style.display=sl&&!sl.off?'flex':'none';
