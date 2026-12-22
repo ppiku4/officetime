@@ -703,7 +703,7 @@ function signal(i,j,axis){
 const lot=(x,z,nx,nz)=>({x,z,nx,nz,zx:x+nx*(W-2.2),zz:z+nz*(W-2.2),ox:x+nx*W,oz:z+nz*W});
 const PUMPS=[];
 const OFFICE=lot(gx(MID+.5),ZS[MID],0,-1);
-const reserved=[{x:OFFICE.ox,z:OFFICE.oz-12,r:13}];
+const reserved=[{x:OFFICE.ox,z:OFFICE.oz-12,r:13}],officeParts=[]; // officeParts: mesh, x and z from the office door
 const free=(x,z,r=0)=>reserved.every(o=>Math.hypot(o.x-x,o.z-z)>o.r+r);
 
 const WALLS=[0x8fa0dc,0xf0a3a0,0x9fd8bd,0xf3bf6b,0xb59ad6,0xf6e9e4,0xe88b76,0x8cc7dd,0xf2b8cc,0xd9d3ee];
@@ -1064,8 +1064,7 @@ const stationSignGeo=(()=>{const g=new THREE.Group(),sign=(w,h,x,y,z,ry,[a,b,c,d
   return bake(g,true)})();
 const stationGeo=stationModel();
 {
-  const L=OFFICE;
-  place(model(g=>{
+  const L=OFFICE,m=place(model(g=>{
     const ST=0xe2e8f0;
     for(const x of[-5,5]){cube(.7,5.2,.7,0x334155,x,2.6,1.5,g);cube(.9,.5,.9,0x1e293b,x,.25,1.5,g);ball(.4,GOLD,x,5.6,1.5,g)}
     cube(10.6,1.2,.5,GOLD,0,5,1.5,g);cube(10.7,.12,.56,0x1e293b,0,4.45,1.5,g);cube(10.7,.12,.56,0x1e293b,0,5.55,1.5,g);
@@ -1077,17 +1076,39 @@ const stationGeo=stationModel();
     for(const s of[-1,1]){cube(2.4,.6,.9,0x8d8676,s*6.4,.3,3.1,g);for(const o of[-.75,0,.75])ball(.45,o?0x3f8f4f:0x52a35c,s*6.4+o,.85,3.1,g)}
     cube(4,2.4,3.5,0xcbd5e1,-3.5,36,12,g);for(const x of[2.5,4.8]){cube(1.8,1.2,1.8,0x9ca3af,x,35.4,13,g);cyl(.65,.65,.1,0x334155,x,36.05,13,g)}
     limb([0,34.8,11],[0,41,11],.15,CHROME,g);for(const y of[37,38.5,40])cube(1.6-(y-37)*.35,.06,.06,CHROME,0,y,11,g);ball(.2,TAIL,0,41.1,11,g);
-  }),L);
+  }),L);officeParts.push([m,0,0]);
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
   x.fillStyle='#facc15';x.fillRect(0,0,256,64);x.fillStyle='#111';x.font='bold 44px system-ui';x.textAlign='center';x.fillText('OFFICE',128,48);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),fog:false}));
-  sp.scale.set(14,3.5,1);sp.position.set(L.ox,40,L.oz-11);scene.add(sp);
+  sp.scale.set(14,3.5,1);sp.position.set(L.ox,40,L.oz-11);scene.add(sp);officeParts.push([sp,0,-11]);
 }
 function beacon(c,h,r=1.4){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.28,depthWrite:false,fog:false,side:THREE.DoubleSide}));
   m.position.y=h/2;scene.add(m);return m;
 }
-beacon(0xfacc15,70,2).position.set(OFFICE.zx,35,OFFICE.oz-11);
+{const b=beacon(0xfacc15,70,2);b.position.set(OFFICE.zx,35,OFFICE.oz-11);officeParts.push([b,0,-11])}
+// put the office on the north side of street (i,j,1); the blocks it leaves and enters are rebuilt around it
+let officeAt=[MID,MID];
+function setOffice(i,j){
+  const[a,b]=officeAt;if(a===i&&b===j)return;
+  officeAt=[i,j];Object.assign(OFFICE,lot(gx(i+.5),ZS[j],0,-1));Object.assign(reserved[0],{x:OFFICE.ox,z:OFFICE.oz-12});
+  for(const[m,x,z]of officeParts){m.position.x=OFFICE.ox+x;m.position.z=OFFICE.oz+z}
+  for(const k of[[a,b],[a,b-1],[i,j],[i,j-1]].map(String))if(chunks.has(k))dropChunk(k);
+}
+// running a red light moves the office: about `add` m more to ride from crossing nn, without turning back, and as near its old place as that allows
+function pushOffice(nn,add){
+  const old=gps(OFFICE).len,want=old+add-(nn.na-S.a),[a,b]=officeAt,pad=Math.ceil(add/60)+9,r=routeTo({zx:XS[nn.i],zz:ZS[nn.j]},a,b,pad),back=[nn.i-DIRS[S.dir][0],nn.j-DIRS[S.dir][1]].join(),o=[];
+  for(let i=r.i0;i<r.i1;i++)for(let j=r.j0+1;j<=r.j1;j++){
+    if(closed(i,j,1)||rough(i,j,1)||bump(i,j,1)<1e9||hasPump(i,j)||metro(i,j,1))continue;
+    const x=gx(i+.5),z=ZS[j],p=r.D(i,j)<r.D(i+1,j)?i:i+1,len=r.D(p,j)+(XS[i+1]-XS[i])/2;
+    if(len<want-add*.2||[...hails,...(drop?[drop]:[])].some(h=>Math.hypot(h.x-x,h.z-z)<45))continue;
+    o.push([Math.abs(len-want)*4+Math.hypot(x-OFFICE.x,z-OFFICE.z),i,j,p]);
+  }
+  o.sort((p,q)=>p[0]-q[0]);
+  const fwdOnly=([,i,j,p])=>{for(let v=[p,j],n=0;v&&n<500;n++,v=r.N(...v))if(v.join()===back)return false;return true},to=o.find(fwdOnly);
+  if(!to)return 0;
+  setOffice(to[1],to[2]);return Math.round((gps(OFFICE).len-old)/10)*10;
+}
 
 // ---------- player bike ----------
 const bike=new THREE.Group();scene.add(bike);
@@ -1325,7 +1346,7 @@ const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.dro
 const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k,77)*TASKS.length|0];if(!o.includes(t))o.push(t)}return o};
 const RANKS=[['Clerk',200],['Senior clerk',240],['Section head',290],['Manager',350]],PROMO=5; // name, salary; PROMO on-time days per promotion
 const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
-const ABSENT=60;
+const ABSENT=60,REDFAR=150; // REDFAR: metres the office moves away for the first red light of the day, twice that for the second, three times from the third
 const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3],chaos:['Anything goes',180,1.2,1,1]}; // name, seconds, traffic, fines, pay; in chaos crashes are free
 const CHAOS=()=>mode==='chaos';
 let mode='normal';try{if(MODES[localStorage.officetimeMode])mode=localStorage.officetimeMode}catch(e){}
@@ -1343,6 +1364,7 @@ function reset(){
   hails.forEach(h=>removeHail(h));hails.length=0;clearDrop();
   actors.forEach(a=>a.remove&&scene.remove(a.m));actors.length=0;
   clearChase();
+  setOffice(MID,MID);
   const r=routeTo(OFFICE,MID,MID,10),[i,j]=pick(nearestHomes(r));
   const dirs=[0,1,2,3].filter(d=>canGo(i,j,d));
   const nb=d=>r.D(i+DIRS[d][0],j+DIRS[d][1]),dir=dirs.sort((p,q)=>nb(p)-nb(q))[0];
@@ -1538,7 +1560,7 @@ const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span>
 const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
 const chaosRule=()=>CHAOS()?`<div class="twist"><b>Anything goes</b>Crashes cost nothing: shove cars out of your way. Red lights, pedestrians and the police still count.</div>`:'';
 const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#ffb84d','Boost is faster but burns fuel three times as fast. The horn makes people on a crossing step aside.')
-  +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
+  +rule('#ff4b33',`Run a red light and the office moves ${REDFAR} m farther away, then ${REDFAR*2} m, then ${REDFAR*3} m each time.`)+rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
 const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
 function menu(){panel('Officetime',stub()+modes()+chaosRule()+today()+(day>1?garage()+fold(0):rules()),'Clock in')}
 $('go').onclick=()=>{
@@ -1687,8 +1709,8 @@ function stepTurn(dt){
 }
 const toPump=()=>S.fuel<=0&&!S.lock&&nearPump();
 function target(){return toPump()||(S.fare&&drop?drop:OFFICE)}
-function gps(){
-  const T=target(),nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,[ta,tl]=toRoad(S.dir,S.line,T.zx,T.zz);
+function gps(T=target()){
+  const nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,[ta,tl]=toRoad(S.dir,S.line,T.zx,T.zz);
   if(Math.abs(tl)<9&&ta>S.a-8&&ta<nn.na)return{side:0,ahead:true,dn,len:ta-S.a,path:[[S.x,S.z],[T.zx,T.zz]]};
   if(!nn.ok)return{side:0,dn,len:Math.abs(T.zx-S.x)+Math.abs(T.zz-S.z),path:[[S.x,S.z],[T.zx,T.zz]]};
   const r=route(T,nn.i,nn.j),s=r.s,ends=[[s.i,s.j],[s.ax?s.i+1:s.i,s.ax?s.j:s.j+1]],isEnd=(i,j)=>ends.some(e=>e[0]===i&&e[1]===j);
@@ -1756,7 +1778,7 @@ function update(dt){
     else if(!S.bump){S.bump=.16;if(sp>9){S.bump=.6;S.v=Math.sign(S.v)*Math.max(8,sp*.55);S.shake=.6;beep(90,.15)}}
     nn=nextNode(S.dir,S.line,S.a);dn=nn.na-S.a;key=nn.i+','+nn.j;
     const aligned=S.align>.9&&Math.abs(S.lat)<W;
-    if(aligned&&nn.ok&&S.prevDn>STOP&&S.prevDn<1e8&&dn<=STOP&&S.v>0&&signal(nn.i,nn.j,S.dir%2).c===0){S.ranRed=S.t;S.redN++;fine(20,'Red light fine!');if(++S.reds>=3&&!S.cop)startCop()}
+    if(aligned&&nn.ok&&S.prevDn>STOP&&S.prevDn<1e8&&dn<=STOP&&S.v>0&&signal(nn.i,nn.j,S.dir%2).c===0){S.ranRed=S.t;S.redN++;const far=pushOffice(nn,REDFAR*Math.min(3,S.redN));fine(20,far?`Red light! Office ${far} m farther,`:'Red light fine!');if(++S.reds>=3&&!S.cop)startCop()}
     S.prevDn=aligned?dn:1e9;
   }
   // locks: pick-up, drop, refuel
