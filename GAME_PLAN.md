@@ -20,7 +20,7 @@ Phone (portrait):
 - Tap pop-up to accept passenger
 
 ## Ideas (not yet decided)
-- Near-misses fill boost and earn tips (built: charge makes Boost burn no extra fuel)
+- Near-misses fill boost and earn tips (built: charge makes Boost burn no extra fuel, and each one raises the score multiplier)
 - Risky shortcuts
 - Shove rival commuters
 - Passenger types with different fare and patience
