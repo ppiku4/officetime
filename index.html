@@ -40,6 +40,9 @@ canvas{display:block}
 #near{top:182px}#near:empty,#msg:empty{display:none}
 #msg{top:33%;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);text-align:center;font-size:19px;line-height:1.2;padding:9px 18px;color:var(--ink);background:var(--mc,#fff);border-radius:5px}
 #pumpd{top:44%;left:50%;transform:translateX(-50%);background:var(--ink);border:3px solid var(--paper);border-radius:10px;padding:6px 12px;font-size:20px;font-variant-numeric:tabular-nums;display:none;white-space:nowrap}
+/* between two rides: covers the city while the next office is put in place */
+#in{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--ink);color:var(--paper);font:600 19px/1.3 var(--text);opacity:0;pointer-events:none;transition:opacity .4s}#in.on{opacity:1;transition-duration:.18s}#in b{font:700 54px/1 var(--sign)}#in .stamp{position:static;--sc:#a9f0cf;font-size:26px}
+#time.late{animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.55}}@media(prefers-reduced-motion:reduce){#time.late{animation:none}}#text .why{padding:0;font-weight:600}#text .why::before{display:none}
 #hint{bottom:14px;width:100%;text-align:center;font-size:14px;text-shadow:0 1px 4px var(--ink)}
 /* the run's score, always climbing; the chip is the multiplier and its bar the time left on it */
 #score{left:50%;top:57px;transform:translateX(-50%);text-align:center;white-space:nowrap;color:var(--paper);text-shadow:0 0 5px var(--ink),0 1px 2px var(--ink)}
@@ -132,6 +135,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
   <div class="hud" id="hint"></div>
   <div class="hud" id="near"></div>
   <div class="hud" id="fps"></div>
+  <div id="in"></div>
   <button id="act"></button>
   <button class="pad" id="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
   <button class="pad" id="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
@@ -913,22 +917,36 @@ function fillStreet(s,g){
 const chunks=new Map(),lampInfo=[];let lampsDirty=true;
 // which blocks have a pump is fixed by the hash, so the nearest one can be found without loading it
 const hasPump=(bi,bj)=>bi>=0&&bi<NX-1&&bj>=0&&bj<NZ-1&&!closed(bi,bj,1)&&hash(bi,bj,5)<.25&&!(bi===MID&&bj===MID);
+const extraPumps=new Map(); // block -> a pump put there for a rider who ran dry, until the next run
+// out of fuel: put a pump about 12 m ahead of the bike, on the left if there is room, and rebuild the blocks around it
+function sosPump(){
+  S.sos=PUMPS.find(p=>dist(p.zx,p.zz)<20);if(S.sos)return;
+  const[fx,fz]=fwd();let best=null;
+  for(const s of cellSegs(S.x,S.z)){const e=SIDE+6.5,lo=(s.ax?s.x0:s.z0)+e,hi=(s.ax?s.x1:s.z1)-e;
+    for(let t=lo;t<=hi;t++)for(const n of[-1,1]){
+      const p=s.ax?lot(t,s.z0,0,n):lot(s.x0,t,n,0),bi=s.ax||n>0?s.i:s.i-1,bj=s.ax&&n<0?s.j-1:s.j;
+      if(bi<0||bj<0||bi>NX-2||bj>NZ-2||extraPumps.has(bi+','+bj)||!free(p.ox+p.nx*5,p.oz+p.nz*5,9))continue;
+      const dx=p.zx-S.x,dz=p.zz-S.z,c=Math.abs(Math.hypot(dx,dz)-12)+(dx*fx+dz*fz<3?25:0)+(dx*fz-dz*fx<0?2:0);
+      if(!best||c<best.c)best={c,p,k:bi+','+bj,st:s.i+','+s.j}}}
+  if(!best){S.sos=nearPump();return}
+  extraPumps.set(best.k,best.p);S.sos=best.p;
+  for(const k of new Set([best.k,best.st])){if(chunks.has(k))dropChunk(k);buildChunk(...k.split(',').map(Number))}
+}
 const pumpSpots=new Map();
 function nearPump(){const bi=above(XS,S.x)-1,bj=above(ZS,S.z)-1,k=bi+','+bj;if(nearPump.k===k)return nearPump.p;let best=null;
   for(let i=bi-7;i<=bi+7;i++)for(let j=bj-7;j<=bj+7;j++)if(hasPump(i,j)){const key=i+','+j,p=pumpSpots.get(key)||lot(lerp(XS[i],XS[i+1],.5),ZS[j],0,1);pumpSpots.set(key,p);const d=Math.abs(p.zx-S.x)+Math.abs(p.zz-S.z);if(!best||d<best.d)best={p,d}}
   nearPump.k=k;return nearPump.p=best&&best.p}
 function buildChunk(bi,bj){
   seed=hash(bi,bj,9)*4294967296|0;
-  const ch={bi,bj,meshes:[],lamps:[],props:props=[]};
-  if(hasPump(bi,bj)){
-    const p=lot(lerp(XS[bi],XS[bi+1],.5),ZS[bj],0,1);
-    ch.res={x:p.ox+p.nx*5,z:p.oz+p.nz*5,r:9};reserved.push(ch.res);
+  const ch={bi,bj,meshes:[],lamps:[],pumps:[],props:props=[]};
+  for(const p of[hasPump(bi,bj)&&lot(lerp(XS[bi],XS[bi+1],.5),ZS[bj],0,1),extraPumps.get(bi+','+bj)])if(p){
+    p.res={x:p.ox+p.nx*5,z:p.oz+p.nz*5,r:9};reserved.push(p.res);
     p.m=place(stationGeo,p);p.m.add(new THREE.Mesh(stationSignGeo,stationSignMat));
     p.disp=[-2.6,2.6].map(x=>p.m.localToWorld(new THREE.Vector3(x+.5,1.0,1.4)));
     p.home=p.m.localToWorld(new THREE.Vector3(-1.6,0,1.6));
     p.att=solid(attGeo);p.att.position.copy(p.home);p.att.rotation.y=Math.atan2(-p.nx,-p.nz);
     p.beacon=beacon(0xef4444,18,1);p.beacon.position.set(p.ox+p.nx*3,9,p.oz+p.nz*3);
-    PUMPS.push(p);ch.pump=p;
+    PUMPS.push(p);ch.pumps.push(p);
   }
   city=true;
   const g=new THREE.Group();buildBlock(bi,bj,g);
@@ -983,7 +1001,7 @@ function buildChunk(bi,bj){
 function dropChunk(k){
   const ch=chunks.get(k);chunks.delete(k);lampsDirty=true;
   for(const m of ch.meshes){scene.remove(m);m.geometry.dispose()}
-  if(ch.pump){const p=ch.pump;scene.remove(p.m,p.att,p.beacon);p.beacon.geometry.dispose();p.beacon.material.dispose();PUMPS.splice(PUMPS.indexOf(p),1);reserved.splice(reserved.indexOf(ch.res),1)}
+  for(const p of ch.pumps){scene.remove(p.m,p.att,p.beacon);p.beacon.geometry.dispose();p.beacon.material.dispose();PUMPS.splice(PUMPS.indexOf(p),1);reserved.splice(reserved.indexOf(p.res),1)}
 }
 // build blocks near the bike (nearest first, one per call unless all) and drop far ones
 const NEAR=200,FAR=280;
@@ -1102,8 +1120,8 @@ const stationGeo=stationModel();
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),fog:false}));
   sp.scale.set(14,3.5,1);sp.position.set(L.ox,40,L.oz-11);scene.add(sp);officeParts.push([sp,0,-11]);
 }
-function beacon(c,h,r=1.4){
-  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.28,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+function beacon(c,h,r=1.4,op=.28){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false,fog:false,side:THREE.DoubleSide}));
   m.position.y=h/2;scene.add(m);return m;
 }
 {const b=beacon(0xfacc15,70,2);b.position.set(OFFICE.zx,35,OFFICE.oz-11);officeParts.push([b,0,-11])}
@@ -1115,19 +1133,28 @@ function setOffice(i,j){
   for(const[m,x,z]of officeParts){m.position.x=OFFICE.ox+x;m.position.z=OFFICE.oz+z}
   for(const k of[[a,b],[a,b-1],[i,j],[i,j-1]].map(String))if(chunks.has(k))dropChunk(k);
 }
-// running a red light moves the office: about `add` m more to ride from crossing nn, without turning back, and as near its old place as that allows
-function pushOffice(nn,add){
-  const old=gps(OFFICE).len,want=old+add-(nn.na-S.a),[a,b]=officeAt,pad=Math.ceil(add/60)+9,r=routeTo({zx:XS[nn.i],zz:ZS[nn.j]},a,b,pad),back=[nn.i-DIRS[S.dir][0],nn.j-DIRS[S.dir][1]].join(),o=[];
+// streets for the office at least `min` m of road from crossing nn, best (lowest `cost`) first; ahead() says if the way there starts without a U-turn
+function officeSites(nn,min,pad,fi,fj,cost){
+  const r=routeTo({zx:XS[nn.i],zz:ZS[nn.j]},fi,fj,pad),back=[nn.i-DIRS[S.dir][0],nn.j-DIRS[S.dir][1]].join(),o=[];
   for(let i=r.i0;i<r.i1;i++)for(let j=r.j0+1;j<=r.j1;j++){
     if(closed(i,j,1)||rough(i,j,1)||bump(i,j,1)<1e9||hasPump(i,j)||metro(i,j,1))continue;
     const x=gx(i+.5),z=ZS[j],p=r.D(i,j)<r.D(i+1,j)?i:i+1,len=r.D(p,j)+(XS[i+1]-XS[i])/2;
-    if(len<want-add*.2||[...hails,...(drop?[drop]:[])].some(h=>Math.hypot(h.x-x,h.z-z)<45))continue;
-    o.push([Math.abs(len-want)*4+Math.hypot(x-OFFICE.x,z-OFFICE.z),i,j,p]);
+    if(len<min||len>1e8||[...hails,...(drop?[drop]:[]),...extraPumps.values()].some(h=>Math.hypot(h.x-x,h.z-z)<45))continue;
+    o.push([cost(len,x,z),i,j,p]);
   }
-  o.sort((p,q)=>p[0]-q[0]);
-  const fwdOnly=([,i,j,p])=>{for(let v=[p,j],n=0;v&&n<500;n++,v=r.N(...v))if(v.join()===back)return false;return true},to=o.find(fwdOnly);
+  const ahead=([,i,j,p])=>{for(let v=[p,j],n=0;v&&n<500;n++,v=r.N(...v))if(v.join()===back)return false;return true};
+  return o.sort((p,q)=>p[0]-q[0]).find(ahead);
+}
+// running a red light moves the office: about `add` m more to ride, as near its old place as that allows
+function pushOffice(nn,add){
+  const old=gps(OFFICE).len,want=old+add-(nn.na-S.a),to=officeSites(nn,want-add*.2,Math.ceil(add/60)+9,...officeAt,(len,x,z)=>Math.abs(len-want)*4+Math.hypot(x-OFFICE.x,z-OFFICE.z));
   if(!to)return 0;
   setOffice(to[1],to[2]);return Math.round((gps(OFFICE).len-old)/10)*10;
+}
+// the next office of the run, about `want` m of road away in any direction
+function moveOn(want){
+  const nn=nextNode(S.dir,S.line,S.a),to=officeSites(nn,want*.8,Math.ceil(want/60)+2,nn.i,nn.j,len=>Math.max(60,Math.abs(len-want))+Math.random());
+  if(to)setOffice(to[1],to[2]);
 }
 
 // ---------- player bike ----------
@@ -1352,32 +1379,42 @@ function copLeaves(c){
   }
 }
 // the score on the end cards; `over` ends the run
-function runCard(over){const old=score.best,top=keepBest(),s=Math.floor(S.score);
+function runCard(over){keepBest();const old=S.best0,s=Math.floor(S.score),top=s>old;
   return `<div class="run"><span>${over?'Final score':'Score so far'}<br>${top?(old?'New best!':'First score to beat'):s===old?'Your best':num(old-s)+' short of your best'}</span><b>${num(s)}</b></div>`}
 function gameOver(why){
   state='end';if(S.fare){S.fare=null;clearDrop()}
-  const run=runCard(1);score.run=0;save();
-  panel('Game over',`${stub()}${run}${why}<br>No salary today. Day ${day} starts again and the score goes back to 0.`,'Try again');
+  runs++;const far=S.offices>S.far0;score.far=Math.max(score.far,S.offices);
+  const run=runCard(1);commit();
+  const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
+  panel('Game over',`<p class="why">${why}</p>${run}<table>${row('Offices reached',S.offices+(far?', your best':score.far?', best '+score.far:''))}
+    ${got('Office pay',S.paid)}${got('Fares and close passes',S.earned)}${got('Goals',S.goalPay)}${got('Fines and repairs',S.fines,'−')}${S.shoved?row('Cars shoved aside',S.shoved):''}${got('Fuel bought',S.fuelCost,'−')}
+    <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${today()}${garage()}`,'Try again');
 }
 
 // ---------- state ----------
-let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,pace:{}},score={run:0,best:0}; // between days: savings, fuel in the tank, garage parts, career
-try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{};look=s.look||{};car={...car,...s.car};score={...score,...s.score}}}catch(e){}
-function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned,look,car,score})}catch(e){}}
-const TWISTS={boss:['Boss meeting','30 s less today, salary ×1.5',{time:-30,pay:1.5}],festival:['Festival day','Fares are 40% bigger',{fare:1.4}],jam:['Traffic jam','Heavy traffic, 30 s extra',{traffic:1.6,time:30}],bandh:['Bandh','Empty roads, 20 s less',{traffic:.3,time:-20}],rain:['Monsoon','Rain: brakes grip less, fares 20% bigger',{grip:.7,fare:1.2,rain:1}]};
-const twistOf=d=>{const k=hash(d,3,99);return d>1&&k<.45?Object.keys(TWISTS)[Math.min(4,k/.45*5|0)]:''},TW=()=>({time:0,pay:1,fare:1,traffic:1,grip:1,...(TWISTS[twistOf(day)]||[])[2]});
-const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.drops>=2],['Arrive with 30 s to spare',30,()=>S.time>=30],['No crashes',30,()=>!S.crashes],['Earn ₹150 in fares',40,()=>S.earned>=150],['No Boost today',30,()=>!S.boostT],[()=>`Arrive within ${quick()} s`,50,()=>M()[1]+TW().time-S.time<=quick()&&S.time>=0],['Carry a passenger',25,()=>S.drops>=1]];
-const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k,77)*TASKS.length|0];if(!o.includes(t))o.push(t)}return o.map(([n,...t])=>[n.call?n():n,...t])};
-const quick=()=>100+Math.round(dayFar()/80)*5; // the time task allows for the longer ride
-const RANKS=[['Clerk',200],['Senior clerk',240],['Section head',290],['Manager',350]],PROMO=5; // name, salary; PROMO on-time days per promotion
+// kept between runs: savings, finished runs, garage parts, looks, goals, best score and most offices in a run
+let savings=100,runs=0,owned={},look={},goals={set:0,done:[]},score={best:0,far:0};
+try{const s=JSON.parse(localStorage.officetime);if(s.runs>=0||s.day>0){savings=s.savings||0;runs=s.runs??1;owned=s.owned||{};look=s.look||{};goals=s.goals||goals;score={best:s.score?.best||0,far:s.score?.far||0}}}catch(e){}
+function save(){try{localStorage.officetime=JSON.stringify({savings,runs,owned,look,goals,score})}catch(e){}}
+const commit=()=>{savings=Math.max(0,Math.round(S.money));save()}; // the cash on screen is the savings
+// a twist makes one ride of a run different
+const TWISTS={boss:['Boss is waiting','Less time, office pay ×1.5',{time:.87,pay:1.5}],festival:['Festival crowd','Fares are 40% bigger',{fare:1.4}],jam:['Traffic jam','Heavy traffic, more time',{traffic:1.6,time:1.15}],bandh:['Bandh','Empty roads, less time',{traffic:.3,time:.9}],rain:['Monsoon','Brakes grip less, fares 20% bigger',{grip:.7,fare:1.2,rain:1}]};
+let twist='';
+const TW=()=>({time:1,pay:1,fare:1,traffic:1,grip:1,...(TWISTS[twist]||[])[2]});
+// goals: three at a time, paid once each as soon as they are met in a run; a new three comes with the run after the last one is met
+const GOALS=[['Reach 2 offices',25,()=>S.offices>=2],['Reach 4 offices',40,()=>S.offices>=4],['Reach 7 offices',80,()=>S.offices>=7],['Drop off a passenger',25,()=>S.drops>=1],['Drop off 3 passengers',50,()=>S.drops>=3],['Earn ₹200 in fares and close passes',40,()=>S.earned>=200],
+  ['Pass close to 5 cars',30,()=>S.nears>=5],['Get the multiplier to ×5',40,()=>S.mult>=5],['2 offices in a row with no red light',40,()=>S.clean>=2],['2 offices in a row with no crash',40,()=>S.smooth>=2],['Reach an office with 40 s left',30,()=>S.spare>=40]];
+const goalList=()=>{const o=[];for(let k=0;o.length<3;k++){const t=hash(goals.set,k,77)*GOALS.length|0;if(!o.includes(t))o.push(t)}return o};
+function checkGoals(){for(const g of goalList())if(!goals.done.includes(g)&&GOALS[g][2]()){const[n,p]=GOALS[g];goals.done.push(g);S.money+=p;S.goalPay+=p;commit();say(`Goal met: ${n}, +₹${p}`,2.2,'#a9f0cf');beep(1040,.2)}}
 const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
-const ABSENT=60,REDFAR=150; // REDFAR: metres the office moves away for the first red light of the day, twice that for the second, three times from the third
-const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3],chaos:['Anything goes',180,1.2,1,1]}; // name, seconds, traffic, fines, pay; in chaos crashes are free
+const REDFAR=150; // metres the office moves away for the first red light of a ride, twice that for the second, three times from the third
+const MODES={relaxed:['Relaxed',1.35,.6,.5,1,'More time, light traffic'],normal:['Normal',1,1,1,1,'The usual rush'],rush:['Rush hour',.85,1.4,1.5,1.3,'Less time, 30% more pay'],chaos:['Anything goes',1,1.2,1,1,'Crashes are free']}; // name, time, traffic, fines, pay, in words; in chaos crashes are free
 const CHAOS=()=>mode==='chaos';
-// each day the ride starts `day` m farther away, up to `max`, and less on days with under 180 s;
-// each on-time day in a row before today adds `pay` of the salary, up to `days` of them
-const GROW={day:50,max:800},STREAK={pay:.1,days:5};
-const dayFar=()=>Math.round(Math.min(GROW.max,GROW.day*(day-1))*Math.min(1,(M()[1]+TW().time)/180)),streakPay=()=>Math.min(STREAK.days,car.streak)*STREAK.pay,pct=n=>Math.round(n*100)+'%';
+// S.heat says how hard the game is: 0 at the start of every run, up to HEAT.max. Reaching an office with time to spare raises it most,
+// close passes a little; a crash, or getting there with seconds left, eases it. It sets the length of the ride, the pace needed and the traffic.
+const HEAT={max:1.3,left:.25,ease:.02,top:.12,near:.005,crash:.03},addHeat=n=>S.heat=clamp(S.heat+n,0,HEAT.max);
+const rideLen=()=>400+500*S.heat,rideTime=len=>Math.round((len/(5+6*S.heat)+10)*M()[1]*TW().time),DROPTIME=15; // metres; seconds; seconds a drop-off adds
+const officePay=()=>Math.round((50+5*Math.min(20,S.offices))*M()[4]*TW().pay);
 // boost charge: a near miss adds `near`, boosting uses `use` a second; while any is left, Boost burns no extra fuel
 const BOOST={max:100,near:25,use:20};
 // score: points a metre, and for a near miss, a drop-off and arriving on time. All but the arrival are multiplied by S.mult,
@@ -1388,36 +1425,56 @@ function points(n,why){n=Math.round(n);S.score+=n;S.bonus=`${why} +${num(n)}`;S.
 function loseMult(){if(S.mult>1){S.bonus=`Lost ×${S.mult}`;S.bonusT=1.8}S.mult=1}
 const keepBest=()=>{const top=S.score>score.best;if(top){score.best=Math.floor(S.score);save()}return top};
 let mode='normal';try{if(MODES[localStorage.officetimeMode])mode=localStorage.officetimeMode}catch(e){}
-const M=()=>MODES[mode],F=n=>Math.round(n*M()[3]); // seconds late after which the day is over
+const M=()=>MODES[mode],F=n=>Math.round(n*M()[3]);
 let S={t:0},state='menu';
 const cars=[],hails=[],actors=[];let drop=null;
 const keys={},held={};
 
-// start crossings 480-700 m of real route from the office, plus dayFar()
+// start crossings 350-480 m of real route from the first office
 function nearestHomes(r){
-  const o=[],f=dayFar();for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const d=r.D(i,j);if(d>=480+f&&d<=700+f)o.push([i,j,d])}return o;
+  const o=[];for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const d=r.D(i,j);if(d>=350&&d<=480)o.push([i,j,d])}return o;
 }
 let home=null; // the crossing and direction of the last start, so Clock in starts where the welcome screen was
 function reset(at){
   cars.forEach(c=>scene.remove(c.m));cars.length=0;
   hails.forEach(h=>removeHail(h));hails.length=0;clearDrop();
   actors.forEach(a=>a.remove&&scene.remove(a.m));actors.length=0;
-  clearChase();
-  setOffice(MID,MID);
-  const r=routeTo(OFFICE,MID,MID,10+Math.ceil(dayFar()/60)),[i,j]=at||pick(nearestHomes(r));home=[i,j];
+  clearChase();twist='';
+  if(goals.done.length>2)goals={set:goals.set+1,done:[]};
+  for(const k of extraPumps.keys())if(chunks.has(k))dropChunk(k);
+  extraPumps.clear();setOffice(MID,MID);
+  const r=routeTo(OFFICE,MID,MID,10),[i,j]=at||pick(nearestHomes(r));home=[i,j];
   const dirs=[0,1,2,3].filter(d=>canGo(i,j,d));
   const nb=d=>r.D(i+DIRS[d][0],j+DIRS[d][1]),dir=dirs.sort((p,q)=>nb(p)-nb(q))[0];
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
   const[x,z]=roadPos(dir,line,a,-3.2);
   S={steerA:0,steerN:0,align:1,wheel:0,t:0,x,z,dir,line,a,lat:-3.2,yaw:yawOf(dir),v:0,turn:null,ind:0,lastNode:'',prevDn:1e9,
-    time:M()[1]+TW().time,money:Math.min(100,savings),bank:Math.max(0,savings-100),start:savings,cap:owned.tank?150:100,fuel:Math.max(10,fuelLeft),
-    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,boost:0,score:score.run,mult:1,multT:0,bonusT:0,idle:day===1,teach:day===1?6:0,
-    waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
+    time:0,best0:score.best,far0:score.far,heat:0,offices:0,paid:0,goalPay:0,nears:0,clean:0,smooth:0,spare:0,crash0:0,sos:null,money:savings,cap:owned.tank?150:100,fuel:owned.tank?90:60,
+    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,boost:0,score:0,mult:1,multT:0,bonusT:0,idle:true,teach:runs?0:6,
+    waitRed:0,off:0,thiefNode:'',frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
-  S.far=gps(OFFICE).len; // the ride as it started, for the day's average speed
+  startRide();
   streamChunks(true);
   for(let k=0;k<4;k++)spawnCar(35,130);
-  if(day===1)firstHail();
+  if(!runs)firstHail();
+}
+function startRide(){S.time=S.limit=rideTime(gps(OFFICE).len);S.leg=0;S.redN=0;S.crash0=S.crashes;S.tick=0}
+// at the office: pay, make the game harder or easier, then on to the next office behind a short full-screen card
+function arrive(){
+  const left=Math.max(0,S.time),pay=officePay()+Math.round(left);
+  state='in';S.offices++;S.spare=left;S.clean=S.redN?0:S.clean+1;S.smooth=S.crashes>S.crash0?0:S.smooth+1;
+  points(PTS.office+left*PTS.sec,'On time');S.money=Math.max(0,S.money+pay-60*S.advance);S.advance=0;S.paid+=pay;
+  addHeat(clamp(HEAT.left*left/S.limit-HEAT.ease,-HEAT.ease,HEAT.top));
+  if(S.cop)S.reds=0;clearChase();S.mob=null;S.thief=null;checkGoals();keepBest();commit();
+  $('in').innerHTML=`<b>Office ${S.offices}</b><span class="stamp">On time</span><span>${Math.ceil(left)} s left, +₹${pay}</span>`;$('in').classList.add('on');beep(880,.15);setTimeout(()=>beep(1320,.3),130);
+  if(gain)gain.gain.value=0;
+  setTimeout(()=>{if(state==='in')nextRide()},650);
+}
+function nextRide(){
+  const old=twist,all=Object.keys(TWISTS).filter(t=>t!==old);twist=S.offices>2&&Math.random()<.35?pick(all):'';
+  moveOn(rideLen());startRide();setRain(TW().rain);streamChunks(true);
+  const t=TWISTS[twist];say(t?`${t[0]}: ${t[1].toLowerCase()}`:`Next office: ${Math.round(gps(OFFICE).len/10)*10} m`,2.6);
+  $('in').classList.remove('on');state='play';
 }
 
 // ---------- traffic ----------
@@ -1468,7 +1525,7 @@ function updateHits(dt){for(const c of cars){const k=c.hit;if(!k)continue;const 
   if(c.hit)c.v=0}}
 function updateCars(dt){
   updateHits(dt);
-  const want=Math.min(30,Math.round(M()[2]*TW().traffic*(4+(day-1)*3+14*Math.min(1,S.t/110))));
+  const want=Math.min(30,Math.round(M()[2]*TW().traffic*(3+22*S.heat)));
   if(cars.length<want)spawnCar(95,150);
   // who is inside each crossing
   const occ={};
@@ -1547,25 +1604,35 @@ function kerbSpot(fx,fz,minM,maxM,gap=40){
   return null;
 }
 function ringMesh(c,r,w,op=.9){const m=new THREE.Mesh(new THREE.RingGeometry(r-w,r,40),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;scene.add(m);return m}
-// day 1: an easy passenger waits just ahead on the first street
+// first run: an easy passenger waits just ahead on the first street
 function firstHail(){
   const go=Math.min(60,nextNode(S.dir,S.line,S.a).na-S.a-18);if(go<22)return;
   const Rv=DIRS[(S.dir+1)%4],at=l=>roadPos(S.dir,S.line,S.a+go,l),[x,z]=at(-W-1.1),[zx,zz]=at(2.2-W);
   spawnHail({x,z,zx,zz,nx:-Rv[0],nz:-Rv[1]},TYPES[0]);
 }
+// a sign that floats over a stop, always the same size on screen and never hidden
+const tagMats={};
+function tag(t,c,ink){
+  if(!tagMats[t]){const e=document.createElement('canvas');e.width=320;e.height=150;const x=e.getContext('2d');
+    x.lineJoin='round';x.lineWidth=10;x.strokeStyle='#fff';x.fillStyle=c;x.beginPath();x.moveTo(14,14);x.lineTo(306,14);x.lineTo(306,100);x.lineTo(186,100);x.lineTo(160,138);x.lineTo(134,100);x.lineTo(14,100);x.closePath();x.stroke();x.fill();
+    x.fillStyle=ink;x.font='700 54px "DIN Alternate",Bahnschrift,system-ui';x.textAlign='center';x.fillText(t,160,76,270);
+    tagMats[t]=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(e),fog:false,depthTest:false,transparent:true,sizeAttenuation:false})}
+  const s=new THREE.Sprite(tagMats[t]);s.center.set(.5,0);s.renderOrder=9;scene.add(s);return s;
+}
+const farePay=(d,t)=>Math.round((25+d*.16)*t.fare*TW().fare);
 function spawnHail(p=kerbSpot(S.x,S.z,70,260),t=pick(TYPES)){
   if(!p)return false;
-  const h={...p,t,m:solid(t.wave),ring:ringMesh(0x22c55e,2.6,.5),beacon:beacon(0x22c55e,12,.8)};
+  const h={...p,t,m:solid(t.wave),ring:ringMesh(0x12d862,4.4,.9),disc:ringMesh(0x12d862,4.4,4.4,.28),beacon:beacon(0x12d862,30,1.5,.45),tag:tag('Pick up','#0b8a3e','#fff')};
   h.m.position.set(p.x,.16,p.z);h.m.rotation.y=Math.atan2(-p.nx,-p.nz);
-  h.ring.position.set(p.zx,.05,p.zz);h.beacon.position.set(p.x,6,p.z);
+  h.ring.position.set(p.zx,.05,p.zz);h.beacon.position.set(p.x,15,p.z);h.disc.position.set(p.zx,.045,p.zz);h.tag.position.set(p.x,3.4,p.z);
   hails.push(h);return true;
 }
-function removeHail(h){scene.remove(h.m,h.ring,h.beacon)}
-function clearDrop(){if(drop){scene.remove(drop.ring,drop.disc,drop.beacon);drop=null}}
+function removeHail(h){scene.remove(h.m,h.ring,h.disc,h.beacon,h.tag)}
+function clearDrop(){if(drop){scene.remove(drop.ring,drop.disc,drop.beacon,drop.tag);drop=null}}
 function makeDrop(fx,fz){
   let p=kerbSpot(fx,fz,170,420,0)||kerbSpot(fx,fz,90,600,0);for(let n=0;!p&&n<20;n++)p=kerbSpot(fx,fz,0,2000,0);
-  drop={...p,ring:ringMesh(0x3b82f6,8,.6),disc:ringMesh(0x3b82f6,8,8,.14),beacon:beacon(0x3b82f6,40,1.5),inside:false};
-  drop.ring.position.set(p.zx,.06,p.zz);drop.disc.position.set(p.zx,.05,p.zz);drop.beacon.position.set(p.x,20,p.z);
+  drop={...p,ring:ringMesh(0x2f7bff,8,1.3),disc:ringMesh(0x2f7bff,8,8,.32),beacon:beacon(0x2f7bff,70,2.8,.45),tag:tag('Drop here','#1d5fe0','#fff'),inside:false};
+  drop.ring.position.set(p.zx,.06,p.zz);drop.disc.position.set(p.zx,.05,p.zz);drop.beacon.position.set(p.x,35,p.z);drop.tag.position.set(p.zx,4.6,p.zz);
   return Math.abs(p.zx-fx)+Math.abs(p.zz-fz);
 }
 
@@ -1594,7 +1661,7 @@ const whistle=()=>{beep(2400,.15,'sine',.1);setTimeout(()=>beep(2400,.35,'sine',
 const buzz=(ms=50)=>{try{touch&&navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 function cashPop(n){const d=$('delta');d.textContent=(n>0?'+₹':'−₹')+Math.abs(n);d.style.color=n>0?'#a9f0cf':'#ffb3a8';d.classList.remove('on');void d.offsetWidth;d.classList.add('on')}
 function say(t,s=1.8,c='#fff'){$('msg').textContent=t;$('msg').style.setProperty('--mc',c);S.msgT=s}
-function take(n){n=Math.min(n,S.money+S.bank);const c=Math.min(n,S.money);S.money-=c;S.bank-=n-c;S.fines+=n}
+function take(n){n=Math.min(n,S.money);S.money-=n;S.fines+=n}
 function fine(n,t){n=F(n);take(n);say(t+' −₹'+n,2,'#ff8a8a');whistle()}
 function panel(title,html,btn){
   $('panel').style.display='flex';$('panel').querySelector('h1').textContent=title;
@@ -1602,28 +1669,27 @@ function panel(title,html,btn){
 }
 const how=touch?'Hold Go to ride, or tap it once to cruise. Steer with the arrows. Slow down before corners.<br>Brake stops the bike and ends cruising. Double-tap it to reverse.<br>When a green button such as Pick up or Chase the thief pops up, tap it.'
   :'W or ↑ to go, S or ↓ to brake, A and D or ← and → to steer. Slow down before corners.<br>Once stopped, double-tap S to reverse.<br>Space or Shift to boost, H for the horn, M for sound, Esc to pause.<br>When a green button such as Pick up or Chase the thief pops up, press F.';
-const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
-const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
+const stub=()=>`<div class="stub"><span>${state==='menu'?'Most offices in a run: '+score.far:'Offices reached: '+S.offices}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
+const today=()=>'<div class="tasks"><b>Goals</b>'+goalList().map(g=>{const ok=goals.done.includes(g);return `<span class="${ok?'ok':''}">${GOALS[g][0]}<b>${ok?'Done':'₹'+GOALS[g][1]}</b></span>`}).join('')+'</div>';
 const chaosRule=()=>CHAOS()?`<div class="twist"><b>Anything goes</b>Crashes cost nothing: shove cars out of your way. Red lights, pedestrians and the police still count.</div>`:'';
-const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary. The ride gets ${GROW.day} m longer each day, up to ${GROW.max} m.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#a9f0cf','Your score climbs as you ride and carries on from day to day. Being caught by the crowd or marked absent ends the run.')+rule('#ffb84d',`Boost is faster but burns fuel three times as fast. Pass close to traffic at speed to earn ₹5 and fill the boost bar: until it runs out, Boost burns no extra fuel. Each close pass also raises your score multiplier, up to ×${PTS.max}. A crash or ${PTS.hold} seconds without one lowers it. The horn makes people on a crossing step aside.`)
-  +rule('#ff4b33',`Run a red light and the office moves ${REDFAR} m farther away, then ${REDFAR*2} m, then ${REDFAR*3} m each time.`)+rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Each on-time day in a row adds ${pct(STREAK.pay)} to the next day's salary, up to ${pct(STREAK.pay*STREAK.days)}; one late day resets it. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
-const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
+const rules=()=>rule('#ffb400',`Reach the office before the clock hits zero, then ride straight on to the next one. Miss one and the game is over.`)+rule('#241b52','Rides start short and easy. The better you do, the longer they get, with less time and more traffic.')+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9',`Stop in the blue zone to drop them off. That also adds ${DROPTIME} seconds.`)+rule('#ff4b33','Stop at a pump to refuel. If you run dry, one appears close by: push the bike to it.')+rule('#a9f0cf','Your score climbs as you ride and carries on from office to office until the game is over.')+rule('#ffb84d',`Boost is faster but burns fuel three times as fast. Pass close to traffic at speed to earn ₹5 and fill the boost bar: until it runs out, Boost burns no extra fuel. Each close pass also raises your score multiplier, up to ×${PTS.max}. A crash or ${PTS.hold} seconds without one lowers it. The horn makes people on a crossing step aside.`)
+  +rule('#ff4b33',`Run a red light and the office moves ${REDFAR} m farther away, then ${REDFAR*2} m, then ${REDFAR*3} m each time. The next ride starts fresh.`)+rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you: if they catch you, the game is over.')+rule('#17693f',`Pay: ₹${Math.round(50*M()[4])} for the first office, ₹${Math.round(5*M()[4])} more for each one after, plus ₹1 per second left. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
+const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,,,,,w]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${w}</small></button>`).join('')+'</div>';
 const tile=(p,t,s)=>`<button data-p="${p}">${t}<small>${s}</small></button>`;
-const PAGES={modes:['Difficulty',()=>modes()+chaosRule()],today:["Today's tasks",today],garage:['Garage',()=>stub()+garage()],how:['How to play',rules]};
+const PAGES={modes:['Difficulty',()=>modes()+chaosRule()],today:['Goals',today],garage:['Garage',()=>stub()+garage()],how:['How to play',rules]};
 let page=''; // the open page of the welcome screen, '' for the welcome screen itself
 function menu(p=''){
   page=p;if(p){panel(PAGES[p][0],PAGES[p][1](),'Back');return}
-  const t=TWISTS[twistOf(day)];
-  panel('Officetime',`<div class="hook">${t?`${t[0]} today<small>${t[1]}</small>`:'Your boss is waiting. Beat the clock to the office.'}</div>`
-    +`<div class="best">Day ${day}, ${RANKS[car.rank][0]}${score.run?`, this run ${num(score.run)}`:''}${score.best?`, best score ${num(score.best)}`:''}${car.streak?`<br>On time ${car.streak} day${car.streak>1?'s in a row':''}: +${pct(streakPay())} pay today`:''}</div>`
-    +`<div class="tiles">${tile('modes','Difficulty',`${M()[0]}, ${M()[1]/60} min`)+tile('today','Side tasks','Earn up to ₹'+tasks().reduce((s,t)=>s+t[1],0))+tile('garage','Garage',`₹${savings} saved`)+tile('how','How to play','Controls, pay and fines')}</div>`,'Clock in');
+  panel('Officetime',`<div class="hook">How many offices can you reach before time runs out?</div>`
+    +`<div class="best">${score.best?`Best score ${num(score.best)}${score.far?`, ${score.far} office${score.far>1?'s':''}`:''}`:''}</div>`
+    +`<div class="tiles">${tile('modes','Difficulty',M()[0])+tile('today','Goals',`${goals.done.length} of 3 met`)+tile('garage','Garage',`₹${savings} saved`)+tile('how','How to play','Controls, pay and fines')}</div>`,'Clock in');
   $('panel').className='home';
 }
 $('go').onclick=()=>{
   if(state==='menu'&&page){menu();return}
   box.classList.remove('menu');
   sound();$('go').blur();renderer.domElement.tabIndex=0;renderer.domElement.focus();window.focus();$('panel').style.display='none';
-  if(state!=='paused'){cruiseOff();reset(state==='menu'&&home);setRain(TW().rain);say((TWISTS[twistOf(day)]||['Day '+day])[0]+': reach the office!',2.5)}
+  if(state!=='paused'){cruiseOff();reset(state==='menu'&&home);setRain();say('Reach the office!',2)}
   for(const k in keys)keys[k]=false;
   state='play';
 };
@@ -1635,34 +1701,12 @@ paintLooks();
 $('text').onclick=e=>{
   const lk=e.target.closest('[data-l]');if(lk){const[k,i]=lk.dataset.l.split(','),cost=LOOKS[k][i][2];if(cost&&!owned[k+i]){if(savings<cost)return;savings-=cost;owned[k+i]=1;beep(880,.2)}look[k]=+i;paintLooks();save();state==='end'?lk.closest('#garage').outerHTML=garage():menu('garage');return}
   const pg=e.target.closest('[data-p]');if(pg){menu(pg.dataset.p);return}
-  const md=e.target.closest('[data-m]');if(md){const f=dayFar();mode=md.dataset.m;if(dayFar()!==f)home=null;try{localStorage.officetimeMode=mode}catch(x){}menu('modes');return}
-  const o=e.target.dataset.o;if(o==='mute')toggleMute();if(o==='restart'){state='menu';page='';$('go').click()}if(o==='quit'){state='menu';reset();setRain(TW().rain);menu()}
+  const md=e.target.closest('[data-m]');if(md){mode=md.dataset.m;try{localStorage.officetimeMode=mode}catch(x){}menu('modes');return}
+  const o=e.target.dataset.o;if(o==='mute')toggleMute();if((o==='restart'||o==='quit')&&(S.offices||S.drops))runs++;if(o==='restart'){state='menu';page='';$('go').click()}if(o==='quit'){state='menu';reset();setRain();menu()}
   const k=e.target.dataset.k;if(!k||owned[k]||savings<PARTS[k][2])return;
   savings-=PARTS[k][2];owned[k]=1;save();beep(880,.2);
   $('garage').outerHTML=garage();$('text').querySelector('.bank').textContent='₹'+savings;$('go').focus();
 };
-function endDay(absent){
-  state='end';
-  const late=Math.max(0,-S.time),full=Math.round(RANKS[car.rank][1]*M()[4]*TW().pay),salary=absent?0:Math.max(0,Math.round((RANKS[car.rank][1]-late*3)*M()[4]*TW().pay)),tk=tasks().map(t=>[...t,!absent&&t[2]()]),tpay=tk.reduce((s,t)=>s+(t[3]?t[1]:0),0),was=car.streak,extra=late||absent?0:Math.round(salary*streakPay()),bonus=late?0:Math.round(S.time),start=S.start;
-  if(S.fare){S.fare=null;clearDrop()}
-  if(!late)points(PTS.office+S.time*PTS.sec,'On time');
-  const run=runCard(absent);score.run=absent?0:Math.floor(S.score);
-  savings=Math.max(0,Math.round(S.bank+S.money+salary+extra+bonus+tpay-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;
-  const pace=Math.round(S.far/Math.max(1,M()[1]+TW().time-S.time)*3.6),old=car.pace[mode],r0=car.rank;let news='';
-  if(absent){car.rank=Math.max(0,car.rank-1);car.prog=0;car.streak=0;if(r0)news='Down to '+RANKS[car.rank][0]}
-  else if(late)car.streak=0;
-  else{car.streak++;if(!(old>=pace))car.pace[mode]=pace;if(car.rank<RANKS.length-1&&++car.prog>=PROMO){car.rank++;car.prog=0;news='Promoted to '+RANKS[car.rank][0]+'!'}}
-  save();
-  const next=car.rank<RANKS.length-1?`${RANKS[car.rank+1][0]} after ${PROMO-car.prog} more on-time day${PROMO-car.prog>1?'s':''}`:'Top rank',
-    career=`<div class="career">${news?`<b>${news}</b>`:''}<span>${RANKS[car.rank][0]}: ${next}</span><span>${car.streak?`On time ${car.streak} day${car.streak>1?'s in a row':''}: be on time tomorrow for +${pct(streakPay())} pay`:was?`On-time streak of ${was} lost, and its +${pct(Math.min(STREAK.days,was)*STREAK.pay)} pay`:'Be on time to start a pay streak'}</span>${absent?'':`<span>Average ${pace} km/h${old?`, best ${late?old:Math.max(old,pace)} km/h${!late&&pace>old?' (new best)':''}`:''}</span>`}</div>`;
-  const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
-  panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
-    <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div>${run}<table>
-    ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got(`Streak bonus, +${pct(Math.min(STREAK.days,was)*STREAK.pay)}`,extra)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
-    ${got('Fines and repairs',S.fines,'−')}${S.shoved?row('Cars shoved aside',S.shoved):''}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
-    <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${career}<div class="tasks">${tk.map(t=>`<span class="${t[3]?'ok':''}">${t[0]}<b>${t[3]?'+₹'+t[1]:'missed'}</b></span>`).join('')}</div>${garage()}`,'Next day');
-}
-
 // ---------- input ----------
 function indicate(side){
   if(state!=='play'||S.turn||S.lock)return;
@@ -1683,7 +1727,7 @@ for(const id of['left','right','brake','boost','gas']){
 }
 // a mouse player gets the on-screen buttons too
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!touch&&state==='play')box.classList.add('mouse')});
-const pause=()=>{if(state==='play'){state='paused';keepBest();panel('Paused',stub()+`<div class="opts"><button data-o="restart">Restart day</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+today()+fold(0),'Resume')}};
+const pause=()=>{if(state==='play'){state='paused';keepBest();if(S.offices>score.far)score.far=S.offices;commit();panel('Paused',stub()+`<div class="opts"><button data-o="restart">New run</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+today()+fold(0),'Resume')}};
 $('pause').onclick=pause;
 $('horn').addEventListener('pointerdown',e=>{e.preventDefault();horn()});
 addEventListener('keydown',e=>{
@@ -1718,16 +1762,16 @@ function walker(m,fx,fz,tx,tz,dur,o={}){m.position.set(fx,0,fz);m.rotation.y=Mat
 function board(h){
   hails.splice(hails.indexOf(h),1);removeHail(h);
   const t=h.t,d=makeDrop(h.zx,h.zz);
-  S.fare={t,name:t.name,pay:Math.round((25+d*.16)*t.fare*TW().fare),pat:Math.round((d/8+30)*t.pat),patMax:0,crashes:0,slow:t.slow};
+  S.fare={t,name:t.name,pay:farePay(d,t),pat:Math.round((d/8+30)*t.pat),patMax:0,crashes:0,slow:t.slow};
   S.fare.patMax=S.fare.pat;S.lock=null;
   say(`${t.name} on board, ₹${S.fare.pay}`,2);beep(880,.15);
 }
 function alight(){
   const f=S.fare,ok=!f.crashes&&f.pat/f.patMax>.35,tip=ok?Math.round(f.pay*.25):0,pay=Math.max(10,f.pay-f.crashes*15)+tip;
-  S.money+=pay;S.earned+=pay;S.drops++;points(PTS.drop*S.mult,'Drop-off');
+  S.money+=pay;S.earned+=pay;S.drops++;S.time+=DROPTIME;points(PTS.drop*S.mult,'Drop-off');
   const[sx,sz]=bikeSide(.9);walker(new THREE.Mesh(f.t.walk,plainMat),sx,sz,drop.x,drop.z,.9,{remove:1});scene.add(actors[actors.length-1].m);
   S.fare=null;clearDrop();S.lock=null;
-  say(tip?`Fare +₹${pay} (tip ₹${tip})`:`Fare +₹${pay}`,1.8,'#86efac');beep(990,.15);
+  say(`Fare +₹${pay}, +${DROPTIME} s`,1.8,'#86efac');beep(990,.15);
 }
 function jumpOff(why){
   const f=S.fare,[sx,sz]=bikeSide(.6),[fx,fz]=fwd(),m=new THREE.Mesh(f.t.walk,plainMat);scene.add(m);
@@ -1769,9 +1813,10 @@ function stepTurn(dt){
     S.lat=clamp(S.lat,-6,6);S.yaw=yawOf(S.dir);S.turn=null;S.prevDn=nextNode(S.dir,S.line,S.a).na-S.a;
   }
 }
-const toPump=()=>S.fuel<=0&&!S.lock&&nearPump();
+const toPump=()=>S.fuel<=0&&!S.lock&&(S.sos||nearPump());
 function target(){return toPump()||(S.fare&&drop?drop:OFFICE)}
 function gps(T=target()){
+  if(T===S.sos)return{side:0,ahead:true,dn:1e9,len:dist(T.zx,T.zz),path:[[S.x,S.z],[T.zx,T.zz]]}; // close enough to see
   const nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,[ta,tl]=toRoad(S.dir,S.line,T.zx,T.zz);
   if(Math.abs(tl)<9&&ta>S.a-8&&ta<nn.na)return{side:0,ahead:true,dn,len:ta-S.a,path:[[S.x,S.z],[T.zx,T.zz]]};
   if(!nn.ok)return{side:0,dn,len:Math.abs(T.zx-S.x)+Math.abs(T.zz-S.z),path:[[S.x,S.z],[T.zx,T.zz]]};
@@ -1794,15 +1839,15 @@ function gps(T=target()){
 
 function update(dt){
   S.t+=dt;S.time-=dt;S.msgT-=dt;S.bonusT-=dt;S.safe-=dt;S.shake=Math.max(0,S.shake-dt*2);
-  if(S.time<0&&!S.lateSaid){S.lateSaid=1;say(`You're late! ${ABSENT} s left to get any salary`,2.5,'#ff8a8a');beep(150,.5)}
+  if(S.time<10&&Math.ceil(S.time)!==S.tick&&S.time>0&&!S.idle){S.tick=Math.ceil(S.time);beep(S.time<4?1100:760,.08)}
   let nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,key=nn.i+','+nn.j;
   const L=S.lock,userGas=keys.KeyW||keys.ArrowUp||held.gas||cruise;
-  if(S.idle){if(userGas||keys.Space||held.boost)S.idle=false;else S.time+=dt} // day 1: the clock waits for the first throttle
+  if(S.idle){if(userGas||keys.Space||held.boost)S.idle=false;else S.time+=dt} // the clock waits for the first throttle
   if(S.teach>0&&Math.abs(S.v)>2)S.teach-=dt;
   if(S.mult>1&&!L&&(S.multT-=dt)<=0){S.mult--;S.multT=PTS.hold}
   const boosting=(keys.Space||keys.ShiftLeft||keys.ShiftRight||held.boost)&&S.fuel>0&&!L&&S.v>-1;
   const dry=S.fuel<=0,off0=S.off;S.off=clamp(S.off+(dry?(Math.abs(S.v)<.3||S.off>0?dt/.6:0):L?0:-dt/.45),0,1);
-  if(dry&&off0<1&&S.off===1)say('Push the bike to a pump',2,'#fbbf24');
+  if(dry&&off0<1&&S.off===1)say('Push the bike to the pump',2,'#fbbf24');
   const swap=dry?S.off<1:S.off>0; // getting off or on
   const gas=(userGas||boosting)&&!L&&!swap,userBrake=keys.KeyS||keys.ArrowDown||held.brake,_c=userBrake&&cruiseOff(),roll=L&&L.roll,brake=!roll&&(!!L||userBrake||swap&&Math.abs(S.v)<3.5);
   const charged=boosting&&S.boost>0;
@@ -1828,10 +1873,10 @@ function update(dt){
   else{const dec=(brake?(owned.brakes?34:24)*TW().grip:fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
   const moved=S.v*dt;
   S.score+=Math.max(0,moved)*PTS.metre*S.mult;
-  if(score.best&&!S.topped&&S.score>score.best){S.topped=1;say('New best score!',2,'#a9f0cf');beep(1180,.25)}
+  if(S.best0&&!S.topped&&S.score>S.best0){S.topped=1;say('New best score!',2,'#a9f0cf');beep(1180,.25)}
   S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting&&!charged?.07:.026)*(S.fare?1.15:1));
   if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel!',2,'#fbbf24')}
-  if(S.fuel>0)S.dry=0;
+  if(S.fuel>0){S.dry=0;S.sos=null}else if(!S.sos&&!L&&Math.abs(S.v)<3.5)sosPump();
   {
     const steer=L?0:(keys.KeyD||keys.ArrowRight||held.right?1:0)-(keys.KeyA||keys.ArrowLeft||held.left?1:0);
     S.steer=steer;
@@ -1893,7 +1938,7 @@ function update(dt){
   // petrol thief at red lights
   if(!S.thief&&!L&&Math.abs(S.v)<.5&&nn.ok&&!S.turn&&dn>STOP-1.5&&dn<STOP+16&&signal(nn.i,nn.j,S.dir%2).c===0&&S.thiefNode!==key){
     S.waitRed+=dt;
-    if(S.waitRed>1.2){S.thiefNode=key;if(Math.random()<Math.min(.6,.3+day*.06))S.thief={a:S.a-.3,lat:-9.5,dir:S.dir,line:S.line,run:0,s0:S.stolen}}
+    if(S.waitRed>1.2){S.thiefNode=key;if(Math.random()<(S.offices?.2+.3*S.heat:0))S.thief={a:S.a-.3,lat:-9.5,dir:S.dir,line:S.line,run:0,s0:S.stolen}}
   }else if(Math.abs(S.v)>.5)S.waitRed=0;
   if(S.thief){const th=S.thief;
     if(th.dir!==S.dir||th.line!==S.line||Math.abs(S.a-th.a)>5)th.run=1;
@@ -1917,7 +1962,7 @@ function update(dt){
     const[ca,cl]=toRoad(c.d,c.line,S.x,S.z),da=c.turn?0:ca-c.a,dl=c.turn?9:cl-c.lat,side=Math.sign(da);
     const hit=c.turn?Math.hypot(c.x-S.x,c.z-S.z)<c.w/2+.6:Math.abs(da)<c.len/2+.7&&Math.abs(dl)<c.w/2+.4;
     if(S.safe<=0&&hit&&!c.hit){
-      knock(c);c.passed=1;S.crashT=S.t;S.safe=CHAOS()?.35:2;S.shake=1;buzz(120);S.crashes++;loseMult();
+      knock(c);c.passed=1;S.crashT=S.t;S.safe=CHAOS()?.35:2;S.shake=1;buzz(120);S.crashes++;addHeat(-HEAT.crash);loseMult();
       if(CHAOS()){S.v*=.8;S.shoved=(S.shoved||0)+1}else{S.v=-1.5*Math.sign(S.v||1);take(F(10))}
       if(!S.turn)S.lat=clamp(S.lat+((!c.turn&&c.d===S.dir)?Math.sign(S.lat-c.lat)||1:0)*.8,-6,6);
       if(!CHAOS())cashPop(-F(10));crunch();
@@ -1925,7 +1970,7 @@ function update(dt){
     }
     // one reward per pass: the car counts again only once it is 20 m away
     if(c.passed&&Math.hypot(c.x-S.x,c.z-S.z)>20)c.passed=0;
-    if(!c.passed&&c.side&&side!==c.side&&Math.abs(dl)<c.w/2+1.5&&S.v>14&&S.safe<=0){c.passed=1;S.boost=Math.min(BOOST.max,S.boost+BOOST.near);S.money+=5;S.earned+=5;cashPop(5);
+    if(!c.passed&&c.side&&side!==c.side&&Math.abs(dl)<c.w/2+1.5&&S.v>14&&S.safe<=0){c.passed=1;S.nears++;addHeat(HEAT.near);S.boost=Math.min(BOOST.max,S.boost+BOOST.near);S.money+=5;S.earned+=5;cashPop(5);
       S.mult=Math.min(PTS.max,S.mult+1);S.multT=PTS.hold;points(PTS.near*S.mult,'Near miss');const mc=$('mult');mc.classList.remove('pop');void mc.offsetWidth;mc.classList.add('pop');beep(520+S.mult*110,.09)}
     c.side=side;
   }
@@ -1942,15 +1987,15 @@ function update(dt){
   S.action=a&&!a.off?a:null;S.label=a?a.label:'';
   if(a&&(a.type==='pick'||a.type==='drop'||(a.type==='fuel'&&!S.fuelDone))&&Math.abs(S.v)<.8){S.stopT=(S.stopT||0)+dt;if(S.stopT>.3){S.lock=a.type==='pick'?{type:'pick',h:a.h,t:0}:a.type==='drop'?{type:'drop'}:{type:'fuel',p:a.p,phase:'stop',t:0,units:0,cost:0,tick:0};S.stopT=0}}else S.stopT=0;
   if(S.fuelDone&&!PUMPS.some(p=>dist(p.zx,p.zz)<14))S.fuelDone=0;
-  if(dist(OFFICE.zx,OFFICE.zz)<16)endDay();else if(S.time<=-ABSENT)endDay(1);
+  if(dist(OFFICE.zx,OFFICE.zz)<16)arrive();else if(S.time<=0)gameOver('You ran out of time before the office.');else checkGoals();
 
 }
-const fuelKeep=()=>S.fuel<S.cap/3?0:20,pay=n=>{const c=Math.min(n,S.money);S.money-=c;S.bank-=n-c};
-function fillLabel(){const keep=fuelKeep(),u=Math.floor(Math.max(0,Math.min(S.cap-S.fuel,(S.money+S.bank-keep)/2)));return u?`Fill ${u} units, ₹${u*2}`:'No cash for fuel'}
+const fuelKeep=()=>S.fuel<S.cap/3?0:20,pay=n=>{S.money-=n};
+function fillLabel(){const keep=fuelKeep(),u=Math.floor(Math.max(0,Math.min(S.cap-S.fuel,(S.money-keep)/2)));return u?`Fill ${u} units, ₹${u*2}`:'No cash for fuel'}
 function fuelStep(dt,L,leave){
   const p=L.p;
   if(L.phase==='stop'&&Math.abs(S.v)<.5){L.phase='walk';L.t=0;L.d=p.disp.reduce((b,v)=>dist(v.x,v.z)<dist(b.x,b.z)?v:b);
-    if(S.money+S.bank<10&&!S.advance){S.advance=1;S.money+=60;say('Boss sent a ₹60 salary advance',2,'#86efac')}}
+    if(S.money<10&&(!S.advance||S.dry)){S.advance++;S.money+=60;say('Boss sent a ₹60 salary advance',2,'#86efac')}}
   if(L.phase==='walk'){
     L.t+=dt;const k=Math.min(1,L.t/.6),[bx,bz]=bikeSide(1.1);
     p.att.position.set(lerp(p.home.x,bx,k),0,lerp(p.home.z,bz,k));p.att.rotation.y=Math.atan2(p.home.x-bx,p.home.z-bz);
@@ -1958,7 +2003,7 @@ function fuelStep(dt,L,leave){
   }
   if(L.phase==='fill'){
     if(!leave)L.armed=1;
-    const keep=fuelKeep(),add=Math.max(0,Math.min(16*dt,S.cap-S.fuel,(S.money+S.bank-keep)/2));
+    const keep=fuelKeep(),add=Math.max(0,Math.min(16*dt,S.cap-S.fuel,(S.money-keep)/2));
     S.fuel+=add;pay(add*2);L.units+=add;L.cost+=add*2;S.fuelCost+=add*2;
     L.tick+=dt;if(L.tick>.22){L.tick=0;beep(180+Math.random()*40,.06,'triangle',.06)}
     const[fx,fz]=fwd(),tx=S.x+fx*.2,tz=S.z+fz*.2;
@@ -1967,7 +2012,7 @@ function fuelStep(dt,L,leave){
     if(add<1e-3||L.stop||(leave&&L.armed)){
       hose.visible=false;S.lock=null;S.fuelDone=1;
       const m=p.att;walker(m,m.position.x,m.position.z,p.home.x,p.home.z,.6,{face:Math.atan2(-p.nx,-p.nz)});
-      say(S.fuel>=S.cap-.1?`Tank full, ₹${Math.round(L.cost)}`:fuelKeep()&&Math.round(S.money+S.bank)===20?'Kept ₹20 for the day':add<1e-3&&L.units<.5?'No cash for fuel':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
+      say(S.fuel>=S.cap-.1?`Tank full, ₹${Math.round(L.cost)}`:fuelKeep()&&Math.round(S.money)===20?'Kept ₹20 for later':add<1e-3&&L.units<.5?'No cash for fuel':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
     }
   }
 }
@@ -1998,11 +2043,11 @@ function drawMap(plan,gt){
   g.strokeStyle='#fff';g.lineWidth=9;g.beginPath();plan.path.forEach(([x,z],k,p)=>k?bent(...p[k-1],x,z):g.moveTo(...at(x,z)));g.stroke();
   const dot=(x,z,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(...pin(x,z),r,0,7);g.fill()};
   PUMPS.forEach(p=>(S.fuel<S.cap/3||dist(p.ox,p.oz)<60)&&dot(p.ox,p.oz,'#ef4444',7));
-  if(!S.fare)hails.forEach(h=>dot(h.x,h.z,'#22c55e',7));
-  if(drop){dot(drop.zx,drop.zz,'#3b82f6',11);dot(drop.zx,drop.zz,'#93c5fd',4)}
+  if(!S.fare)hails.forEach(h=>{dot(h.x,h.z,'#fff',12);dot(h.x,h.z,'#12b455',9)});
+  if(drop){const[ox,oy]=pin(drop.zx,drop.zz),x=clamp(ox,34,206);g.fillStyle='#fff';g.fillRect(x-32,oy-15,64,30);g.fillStyle='#1d5fe0';g.fillRect(x-29,oy-12,58,24);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Drop',x,oy+7)}
   if(S.mob)S.mob.forEach(m=>dot(m.x,m.z,'#f97316',5));
   if(S.cop)dot(S.cop.x,S.cop.z,S.t*4%1<.5?'#2563eb':'#ef4444',8);
-  if(S.fuel<S.cap/3){const p=nearPump();if(p&&dist(p.ox,p.oz)>30){const[ox,oy]=pin(p.ox,p.oz),x=clamp(ox,30,210);g.fillStyle='#ef4444';g.fillRect(x-28,oy-13,56,26);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Pump',x,oy+7)}}
+  if(S.fuel<S.cap/3){const p=S.fuel<=0&&S.sos||nearPump();if(p&&dist(p.ox,p.oz)>30){const[ox,oy]=pin(p.ox,p.oz),x=clamp(ox,30,210);g.fillStyle='#ef4444';g.fillRect(x-28,oy-13,56,26);g.fillStyle='#fff';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Pump',x,oy+7)}}
   {const[ox,oy]=pin(OFFICE.ox,OFFICE.oz),x=clamp(ox,36,204);g.fillStyle='#ffc4d2';g.fillRect(x-32,oy-13,64,26);g.fillStyle='#241b52';g.font='700 20px "DIN Alternate",Bahnschrift,system-ui';g.textAlign='center';g.fillText('Office',x,oy+7)}
   g.fillStyle='#ffb84d';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();
   g.moveTo(120,103);g.lineTo(131,132);g.lineTo(120,125);g.lineTo(109,132);g.closePath();g.fill();g.stroke();
@@ -2011,6 +2056,7 @@ function drawMap(plan,gt){
 const tmpC=new THREE.Color();
 const rain=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xc9d6f2,transparent:true,opacity:.7,fog:false}));rain.userData.raw=1;rain.visible=false;rain.frustumCulled=false;scene.add(rain);
 {const p=new Float32Array(1500*6);for(let i=0;i<1500;i++){const x=Math.random()*40-20,y=Math.random()*20,z=Math.random()*40-20;p.set([x,y,z,x+.06,y+1.3,z],i*6)}rain.geometry.setAttribute('position',new THREE.BufferAttribute(p,3))}
+const pumpTag=tag('Petrol','#d32f1c','#fff');pumpTag.visible=false;
 function setRain(on){rain.visible=!!on;scene.fog.color.set(on?0x9aa3b8:SKY);scene.fog.near=on?25:60;sun.intensity=on?.38:.74;sky.material.color.set(on?0x9ca3b4:0xffffff)}
 function draw(now){
   moveBits(Math.min(.05,(now-(draw.last||now))/1000));draw.last=now;
@@ -2053,8 +2099,12 @@ function draw(now){
     if(a.tumble)a.m.rotation.z=k*6;
     if(k>=1){if(a.remove)scene.remove(a.m);else if(a.face!==undefined)a.m.rotation.y=a.face;actors.splice(n,1)}
   }
-  hails.forEach((h,k)=>{h.ring.rotation.z=t;if(!S.lock||S.lock.h!==h)h.m.position.y=.16+Math.abs(Math.sin(t*4+k))*.05});
-  if(drop){const s=1+Math.sin(t*4)*.03;drop.ring.scale.set(s,s,1)}
+  {const k=Math.min(1.25,Math.max(.8,camera.aspect)),b=Math.abs(Math.sin(t*3))*.5;
+    for(const h of hails){const d=dist(h.x,h.z);h.tag.visible=!S.fare&&state!=='menu'&&d<170;h.tag.scale.set(.2*k,.094*k,1);h.tag.position.y=3.2+b}
+    {const p=state==='play'&&toPump();pumpTag.visible=!!p;if(p){pumpTag.position.set(p.ox,4.4+b,p.oz);pumpTag.scale.set(.25*k,.117*k,1)}}
+    if(drop){drop.tag.scale.set(.25*k,.117*k,1);drop.tag.position.y=4.4+b;drop.tag.visible=!(S.lock&&S.lock.type==='drop')}}
+  hails.forEach((h,k)=>{const s=1+Math.sin(t*5+k)*.07;h.ring.scale.set(s,s,1);h.beacon.visible=h.ring.visible=h.disc.visible=!S.fare;if(!S.lock||S.lock.h!==h)h.m.position.y=.16+Math.abs(Math.sin(t*4+k))*.05});
+  if(drop){const s=1+Math.sin(t*5)*.05;drop.ring.scale.set(s,s,1)}
   // camera
   const[fx,fz]=fwd(),k=S.shake*S.shake*.25+(S.rough&&state==='play'?.035*Math.min(1,Math.abs(S.v)/10):0),ck=Math.min(1,dt*5);
   const pc=S.cop&&S.lock&&S.lock.type==='cop'&&S.cop.phase!=='pass'?S.cop:null;S.cine=lerp(S.cine||0,pc?1:0,Math.min(1,dt*2.5));
@@ -2089,10 +2139,9 @@ function draw(now){
   const fov=62+Math.max(0,S.v-18)*.8;if(Math.abs(camera.fov-fov)>.05){camera.fov=lerp(camera.fov,fov,.2);camera.updateProjectionMatrix()}
   sun.position.set(S.x+25,45,S.z+12);sun.target.position.set(S.x,0,S.z);
   // hud
-  const late=S.time<0;
-  $('time').innerHTML=late?`+${Math.ceil(-S.time)}<small> s late</small>`:`${Math.ceil(S.time)}<small> s</small>`;$('time').className=late?'late':'';
+  $('time').innerHTML=`${Math.max(0,Math.ceil(S.time))}<small> s</small>`;$('time').className=S.time<15?'late':'';
   $('money').textContent='₹'+Math.floor(S.money);
-  $('score').firstChild.textContent=num(S.score);$('score').classList.toggle('long',S.score>=1e5);$('best').textContent=S.bonusT>0?S.bonus:!score.best?'Score':S.score>score.best?'New best':'Best '+num(score.best);
+  $('score').firstChild.textContent=num(S.score);$('score').classList.toggle('long',S.score>=1e5);$('best').textContent=S.bonusT>0?S.bonus:!S.best0?'Score':S.score>S.best0?'New best':'Best '+num(S.best0);
   $('mult').style.display=S.mult>1?'inline-block':'none';$('mult').firstChild.textContent='×'+S.mult;$('mult').lastChild.style.width=Math.max(0,S.multT/PTS.hold*100)+'%';
   $('speed').innerHTML=`${Math.round(Math.abs(S.v)*3.6)}<small> ${S.v<-.1?'reverse':'km/h'}</small>`;if($('brake').lastChild.textContent!==(S.rev?'Reverse':'Brake'))$('brake').lastChild.textContent=S.rev?'Reverse':'Brake';
   if(S.fare){$('fare').style.display='block';$('fare').innerHTML=`${S.fare.name}<br>₹${S.fare.pay}, <span style="color:${S.fare.pat<15?'#a81c08':'inherit'}">${Math.max(0,Math.ceil(S.fare.pat))} s left</span>`}
@@ -2103,7 +2152,7 @@ function draw(now){
   let nh=null;if(!S.fare)for(const h of hails){const d=dist(h.zx,h.zz);if(!nh||d<nh.d)nh={d,h}}
   const dz=drop?dist(drop.zx,drop.zz):1e9,pp=PUMPS.reduce((b,p)=>!b||dist(p.zx,p.zz)<dist(b.zx,b.zz)?p:b,null),pd=pp?dist(pp.zx,pp.zz):1e9;
   // the first passenger comes with a word on what to do: in the pill at the top, or on a phone in the box above the pads
-  const tip=day>1||S.drops||S.lock||state!=='play'?'':drop?(dz<90&&dz>=8?'Slow down, stop in the blue zone':''):nh&&nh.d<90&&nh.d>=12?'Passenger ahead, stop beside them':'';
+  const tip=runs||S.drops||S.lock||state!=='play'?'':drop?(dz<90&&dz>=8?'Slow down, stop in the blue zone':''):nh&&nh.d<90&&nh.d>=12?'Passenger ahead, stop beside them':'';
   if(touch)$('keys').textContent=S.teach>0?'Hold Go to ride and steer with the arrows.':tip;
   $('keys').style.display=state==='play'&&(touch?$('keys').textContent:S.teach>0)?(touch?'block':'grid'):'none';
   $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':touch?'':tip):pd<60&&S.fuel<S.cap-2&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':''):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':touch?'':tip):'';
@@ -2137,7 +2186,7 @@ function draw(now){
 }
 if(!touch)$('keys').innerHTML=[['W','Go'],['S','Brake'],['A</kbd><kbd>D','Steer'],['Space','Boost'],['H','Horn']].map(([k,t])=>`<span><kbd>${k}</kbd></span><span>${t}</span>`).join('');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-reset();setRain(TW().rain);menu();
+reset();setRain();menu();
 // fixed-step game clock: the game runs at the same speed whatever the frame rate
 let last=performance.now(),acc=0,fN=0,fT=0,fps=60;
 function setQuality(q){
@@ -2149,7 +2198,7 @@ function setQuality(q){
 renderer.setAnimationLoop(now=>{
   let real=Math.min(.25,(now-last)/1000);last=now;
   // advance by the real frame time every frame, split into small steps so slow frames stay accurate
-  if(state==='play'&&real>0){if(now<slowUntil)real*=.35;const n=Math.ceil(real/(1/60)-1e-6),st=real/n;for(let k=0;k<n&&state==='play';k++)update(st)} // the day can end in any step
+  if(state==='play'&&real>0){if(now<slowUntil)real*=.35;const n=Math.ceil(real/(1/60)-1e-6),st=real/n;for(let k=0;k<n&&state==='play';k++)update(st)} // the ride can end in any step
   if(state==='menu'){const m=Math.min(.05,real);S.t+=m;updateCars(m)} // the street stays alive behind the welcome screen
   draw(now);
   fN++;fT+=real;
