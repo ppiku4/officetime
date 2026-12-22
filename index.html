@@ -1361,18 +1361,23 @@ function gameOver(why){
 }
 
 // ---------- state ----------
-let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,best:{}},score={run:0,best:0}; // between days: savings, fuel in the tank, garage parts, career
+let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,pace:{}},score={run:0,best:0}; // between days: savings, fuel in the tank, garage parts, career
 try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{};look=s.look||{};car={...car,...s.car};score={...score,...s.score}}}catch(e){}
 function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned,look,car,score})}catch(e){}}
 const TWISTS={boss:['Boss meeting','30 s less today, salary ×1.5',{time:-30,pay:1.5}],festival:['Festival day','Fares are 40% bigger',{fare:1.4}],jam:['Traffic jam','Heavy traffic, 30 s extra',{traffic:1.6,time:30}],bandh:['Bandh','Empty roads, 20 s less',{traffic:.3,time:-20}],rain:['Monsoon','Rain: brakes grip less, fares 20% bigger',{grip:.7,fare:1.2,rain:1}]};
 const twistOf=d=>{const k=hash(d,3,99);return d>1&&k<.45?Object.keys(TWISTS)[Math.min(4,k/.45*5|0)]:''},TW=()=>({time:0,pay:1,fare:1,traffic:1,grip:1,...(TWISTS[twistOf(day)]||[])[2]});
-const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.drops>=2],['Arrive with 30 s to spare',30,()=>S.time>=30],['No crashes',30,()=>!S.crashes],['Earn ₹150 in fares',40,()=>S.earned>=150],['No Boost today',30,()=>!S.boostT],['Arrive within 100 s',50,()=>M()[1]+TW().time-S.time<=100&&S.time>=0],['Carry a passenger',25,()=>S.drops>=1]];
-const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k,77)*TASKS.length|0];if(!o.includes(t))o.push(t)}return o};
+const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.drops>=2],['Arrive with 30 s to spare',30,()=>S.time>=30],['No crashes',30,()=>!S.crashes],['Earn ₹150 in fares',40,()=>S.earned>=150],['No Boost today',30,()=>!S.boostT],[()=>`Arrive within ${quick()} s`,50,()=>M()[1]+TW().time-S.time<=quick()&&S.time>=0],['Carry a passenger',25,()=>S.drops>=1]];
+const tasks=()=>{const o=[];for(let k=0;o.length<3;k++){const t=TASKS[hash(day,k,77)*TASKS.length|0];if(!o.includes(t))o.push(t)}return o.map(([n,...t])=>[n.call?n():n,...t])};
+const quick=()=>100+Math.round(dayFar()/80)*5; // the time task allows for the longer ride
 const RANKS=[['Clerk',200],['Senior clerk',240],['Section head',290],['Manager',350]],PROMO=5; // name, salary; PROMO on-time days per promotion
 const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better brakes','Stops in a shorter distance',1500],engine:['Faster engine','Higher top speed and boost',3000]};
 const ABSENT=60,REDFAR=150; // REDFAR: metres the office moves away for the first red light of the day, twice that for the second, three times from the third
 const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3],chaos:['Anything goes',180,1.2,1,1]}; // name, seconds, traffic, fines, pay; in chaos crashes are free
 const CHAOS=()=>mode==='chaos';
+// each day the ride starts `day` m farther away, up to `max`, and less on days with under 180 s;
+// each on-time day in a row before today adds `pay` of the salary, up to `days` of them
+const GROW={day:50,max:800},STREAK={pay:.1,days:5};
+const dayFar=()=>Math.round(Math.min(GROW.max,GROW.day*(day-1))*Math.min(1,(M()[1]+TW().time)/180)),streakPay=()=>Math.min(STREAK.days,car.streak)*STREAK.pay,pct=n=>Math.round(n*100)+'%';
 // boost charge: a near miss adds `near`, boosting uses `use` a second; while any is left, Boost burns no extra fuel
 const BOOST={max:100,near:25,use:20};
 // score: points a metre, and for a near miss, a drop-off and arriving on time. All but the arrival are multiplied by S.mult,
@@ -1388,9 +1393,9 @@ let S={t:0},state='menu';
 const cars=[],hails=[],actors=[];let drop=null;
 const keys={},held={};
 
-// start crossings 480-700 m of real route from the office
+// start crossings 480-700 m of real route from the office, plus dayFar()
 function nearestHomes(r){
-  const o=[];for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const d=r.D(i,j);if(d>=480&&d<=700)o.push([i,j,d])}return o;
+  const o=[],f=dayFar();for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const d=r.D(i,j);if(d>=480+f&&d<=700+f)o.push([i,j,d])}return o;
 }
 let home=null; // the crossing and direction of the last start, so Clock in starts where the welcome screen was
 function reset(at){
@@ -1399,7 +1404,7 @@ function reset(at){
   actors.forEach(a=>a.remove&&scene.remove(a.m));actors.length=0;
   clearChase();
   setOffice(MID,MID);
-  const r=routeTo(OFFICE,MID,MID,10),[i,j]=at||pick(nearestHomes(r));home=[i,j];
+  const r=routeTo(OFFICE,MID,MID,10+Math.ceil(dayFar()/60)),[i,j]=at||pick(nearestHomes(r));home=[i,j];
   const dirs=[0,1,2,3].filter(d=>canGo(i,j,d));
   const nb=d=>r.D(i+DIRS[d][0],j+DIRS[d][1]),dir=dirs.sort((p,q)=>nb(p)-nb(q))[0];
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
@@ -1409,6 +1414,7 @@ function reset(at){
     fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,boost:0,score:score.run,mult:1,multT:0,bonusT:0,idle:day===1,teach:day===1?6:0,
     waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
+  S.far=gps(OFFICE).len; // the ride as it started, for the day's average speed
   streamChunks(true);
   for(let k=0;k<4;k++)spawnCar(35,130);
   if(day===1)firstHail();
@@ -1599,8 +1605,8 @@ const how=touch?'Hold Go to ride, or tap it once to cruise. Steer with the arrow
 const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
 const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
 const chaosRule=()=>CHAOS()?`<div class="twist"><b>Anything goes</b>Crashes cost nothing: shove cars out of your way. Red lights, pedestrians and the police still count.</div>`:'';
-const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#a9f0cf','Your score climbs as you ride and carries on from day to day. Being caught by the crowd or marked absent ends the run.')+rule('#ffb84d',`Boost is faster but burns fuel three times as fast. Pass close to traffic at speed to earn ₹5 and fill the boost bar: until it runs out, Boost burns no extra fuel. Each close pass also raises your score multiplier, up to ×${PTS.max}. A crash or ${PTS.hold} seconds without one lowers it. The horn makes people on a crossing step aside.`)
-  +rule('#ff4b33',`Run a red light and the office moves ${REDFAR} m farther away, then ${REDFAR*2} m, then ${REDFAR*3} m each time.`)+rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
+const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary. The ride gets ${GROW.day} m longer each day, up to ${GROW.max} m.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#a9f0cf','Your score climbs as you ride and carries on from day to day. Being caught by the crowd or marked absent ends the run.')+rule('#ffb84d',`Boost is faster but burns fuel three times as fast. Pass close to traffic at speed to earn ₹5 and fill the boost bar: until it runs out, Boost burns no extra fuel. Each close pass also raises your score multiplier, up to ×${PTS.max}. A crash or ${PTS.hold} seconds without one lowers it. The horn makes people on a crossing step aside.`)
+  +rule('#ff4b33',`Run a red light and the office moves ${REDFAR} m farther away, then ${REDFAR*2} m, then ${REDFAR*3} m each time.`)+rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Each on-time day in a row adds ${pct(STREAK.pay)} to the next day's salary, up to ${pct(STREAK.pay*STREAK.days)}; one late day resets it. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
 const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
 const tile=(p,t,s)=>`<button data-p="${p}">${t}<small>${s}</small></button>`;
 const PAGES={modes:['Difficulty',()=>modes()+chaosRule()],today:["Today's tasks",today],garage:['Garage',()=>stub()+garage()],how:['How to play',rules]};
@@ -1609,7 +1615,7 @@ function menu(p=''){
   page=p;if(p){panel(PAGES[p][0],PAGES[p][1](),'Back');return}
   const t=TWISTS[twistOf(day)];
   panel('Officetime',`<div class="hook">${t?`${t[0]} today<small>${t[1]}</small>`:'Your boss is waiting. Beat the clock to the office.'}</div>`
-    +`<div class="best">Day ${day}, ${RANKS[car.rank][0]}${score.run?`, this run ${num(score.run)}`:''}${score.best?`, best score ${num(score.best)}`:''}</div>`
+    +`<div class="best">Day ${day}, ${RANKS[car.rank][0]}${score.run?`, this run ${num(score.run)}`:''}${score.best?`, best score ${num(score.best)}`:''}${car.streak?`<br>On time ${car.streak} day${car.streak>1?'s in a row':''}: +${pct(streakPay())} pay today`:''}</div>`
     +`<div class="tiles">${tile('modes','Difficulty',`${M()[0]}, ${M()[1]/60} min`)+tile('today','Side tasks','Earn up to ₹'+tasks().reduce((s,t)=>s+t[1],0))+tile('garage','Garage',`₹${savings} saved`)+tile('how','How to play','Controls, pay and fines')}</div>`,'Clock in');
   $('panel').className='home';
 }
@@ -1629,7 +1635,7 @@ paintLooks();
 $('text').onclick=e=>{
   const lk=e.target.closest('[data-l]');if(lk){const[k,i]=lk.dataset.l.split(','),cost=LOOKS[k][i][2];if(cost&&!owned[k+i]){if(savings<cost)return;savings-=cost;owned[k+i]=1;beep(880,.2)}look[k]=+i;paintLooks();save();state==='end'?lk.closest('#garage').outerHTML=garage():menu('garage');return}
   const pg=e.target.closest('[data-p]');if(pg){menu(pg.dataset.p);return}
-  const md=e.target.closest('[data-m]');if(md){mode=md.dataset.m;try{localStorage.officetimeMode=mode}catch(x){}menu('modes');return}
+  const md=e.target.closest('[data-m]');if(md){const f=dayFar();mode=md.dataset.m;if(dayFar()!==f)home=null;try{localStorage.officetimeMode=mode}catch(x){}menu('modes');return}
   const o=e.target.dataset.o;if(o==='mute')toggleMute();if(o==='restart'){state='menu';page='';$('go').click()}if(o==='quit'){state='menu';reset();setRain(TW().rain);menu()}
   const k=e.target.dataset.k;if(!k||owned[k]||savings<PARTS[k][2])return;
   savings-=PARTS[k][2];owned[k]=1;save();beep(880,.2);
@@ -1637,22 +1643,22 @@ $('text').onclick=e=>{
 };
 function endDay(absent){
   state='end';
-  const late=Math.max(0,-S.time),full=Math.round(RANKS[car.rank][1]*M()[4]*TW().pay),salary=absent?0:Math.max(0,Math.round((RANKS[car.rank][1]-late*3)*M()[4]*TW().pay)),tk=tasks().map(t=>[...t,!absent&&t[2]()]),tpay=tk.reduce((s,t)=>s+(t[3]?t[1]:0),0),bonus=late?0:Math.round(S.time),start=S.start;
+  const late=Math.max(0,-S.time),full=Math.round(RANKS[car.rank][1]*M()[4]*TW().pay),salary=absent?0:Math.max(0,Math.round((RANKS[car.rank][1]-late*3)*M()[4]*TW().pay)),tk=tasks().map(t=>[...t,!absent&&t[2]()]),tpay=tk.reduce((s,t)=>s+(t[3]?t[1]:0),0),was=car.streak,extra=late||absent?0:Math.round(salary*streakPay()),bonus=late?0:Math.round(S.time),start=S.start;
   if(S.fare){S.fare=null;clearDrop()}
   if(!late)points(PTS.office+S.time*PTS.sec,'On time');
   const run=runCard(absent);score.run=absent?0:Math.floor(S.score);
-  savings=Math.max(0,Math.round(S.bank+S.money+salary+bonus+tpay-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;
-  const took=Math.round(M()[1]+TW().time-S.time),old=car.best[mode],r0=car.rank;let news='';
+  savings=Math.max(0,Math.round(S.bank+S.money+salary+extra+bonus+tpay-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;
+  const pace=Math.round(S.far/Math.max(1,M()[1]+TW().time-S.time)*3.6),old=car.pace[mode],r0=car.rank;let news='';
   if(absent){car.rank=Math.max(0,car.rank-1);car.prog=0;car.streak=0;if(r0)news='Down to '+RANKS[car.rank][0]}
   else if(late)car.streak=0;
-  else{car.streak++;if(!(old<=took))car.best[mode]=took;if(car.rank<RANKS.length-1&&++car.prog>=PROMO){car.rank++;car.prog=0;news='Promoted to '+RANKS[car.rank][0]+'!'}}
+  else{car.streak++;if(!(old>=pace))car.pace[mode]=pace;if(car.rank<RANKS.length-1&&++car.prog>=PROMO){car.rank++;car.prog=0;news='Promoted to '+RANKS[car.rank][0]+'!'}}
   save();
   const next=car.rank<RANKS.length-1?`${RANKS[car.rank+1][0]} after ${PROMO-car.prog} more on-time day${PROMO-car.prog>1?'s':''}`:'Top rank',
-    career=`<div class="career">${news?`<b>${news}</b>`:''}<span>${RANKS[car.rank][0]}: ${next}</span>${car.streak>1?`<span>On time ${car.streak} days in a row</span>`:''}${absent?'':`<span>Today ${took} s${old?`, best ${Math.min(old,took)} s${!late&&took<old?' (new best)':''}`:''}</span>`}</div>`;
+    career=`<div class="career">${news?`<b>${news}</b>`:''}<span>${RANKS[car.rank][0]}: ${next}</span><span>${car.streak?`On time ${car.streak} day${car.streak>1?'s in a row':''}: be on time tomorrow for +${pct(streakPay())} pay`:was?`On-time streak of ${was} lost, and its +${pct(Math.min(STREAK.days,was)*STREAK.pay)} pay`:'Be on time to start a pay streak'}</span>${absent?'':`<span>Average ${pace} km/h${old?`, best ${late?old:Math.max(old,pace)} km/h${!late&&pace>old?' (new best)':''}`:''}</span>`}</div>`;
   const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
   panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
     <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div>${run}<table>
-    ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
+    ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got(`Streak bonus, +${pct(Math.min(STREAK.days,was)*STREAK.pay)}`,extra)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
     ${got('Fines and repairs',S.fines,'−')}${S.shoved?row('Cars shoved aside',S.shoved):''}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
     <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${career}<div class="tasks">${tk.map(t=>`<span class="${t[3]?'ok':''}">${t[0]}<b>${t[3]?'+₹'+t[1]:'missed'}</b></span>`).join('')}</div>${garage()}`,'Next day');
 }
