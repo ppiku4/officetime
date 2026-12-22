@@ -28,18 +28,29 @@ canvas{display:block}
 #money{position:relative;background:var(--mint);font-size:23px;line-height:34px}
 #fuelbox{background:var(--mint);font:600 13px/1.3 var(--text);padding:0 13px 8px;margin-top:-6px;border-top:1px dashed #241b5240}#fuellbl:empty{display:none}
 #fuelbar{height:6px;border-radius:3px;background:#241b5233;overflow:hidden;margin-top:2px}#fuelfill{display:block;height:100%;width:50%}
-#side{position:absolute}#delta{position:absolute;right:calc(100% + 6px);top:6px;font-size:19px;color:var(--paper);text-shadow:0 0 4px var(--ink),0 1px 2px var(--ink);opacity:0;white-space:nowrap}#delta.on{animation:delta 1.2s ease-out}@keyframes delta{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translateY(-14px)}}@media(prefers-reduced-motion:reduce){#delta.on{animation-name:none}}
+#boostbox{display:none;margin-top:4px}#boostbar{height:6px;border-radius:3px;background:#241b52;overflow:hidden;margin-top:2px}#boostfill{display:block;height:100%;width:0;background:#ffb84d}
+#side{position:absolute}#delta{position:absolute;right:0;top:calc(100% + 4px);font-size:19px;color:var(--paper);text-shadow:0 0 4px var(--ink),0 1px 2px var(--ink);opacity:0;white-space:nowrap}#delta.on{animation:delta 1.2s ease-out}@keyframes delta{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translateY(-14px)}}@media(prefers-reduced-motion:reduce){#delta.on{animation-name:none}}
 #speed{font-size:25px;line-height:1.1;color:var(--paper);text-shadow:0 0 5px var(--ink),0 1px 2px var(--ink)}
 #light,#near{white-space:nowrap;color:var(--paper);background:var(--ink);border-radius:9px;padding:5px 11px;font:600 13.5px/1.3 var(--text)}
 #near{left:50%;transform:translateX(-50%)}
-#chase{left:50%;top:59px;transform:translateX(-50%);width:min(46%,200px);background:var(--ink);border-radius:9px;padding:5px 11px 7px;font:600 13px/1.3 var(--text);text-align:center;display:none}#chase i{display:block;height:6px;border-radius:3px;background:#ffffff33;margin-top:3px;overflow:hidden}#chase b{display:block;height:100%;background:var(--mint)}
+#chase{left:50%;top:136px;transform:translateX(-50%);width:min(46%,200px);background:var(--ink);border-radius:9px;padding:5px 11px 7px;font:600 13px/1.3 var(--text);text-align:center;display:none}#chase i{display:block;height:6px;border-radius:3px;background:#ffffff33;margin-top:3px;overflow:hidden}#chase b{display:block;height:100%;background:var(--mint)}
 #game.touch #chase{left:auto;right:8px;transform:none;top:calc(67px + var(--m));width:calc(150*var(--u))}
 #light{position:static;display:none;gap:5px;align-items:center;justify-self:center}
 #light i{width:14px;height:14px;border-radius:50%;background:#4a4080}
-#near{top:150px}#near:empty,#msg:empty{display:none}
+#near{top:182px}#near:empty,#msg:empty{display:none}
 #msg{top:33%;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);text-align:center;font-size:19px;line-height:1.2;padding:9px 18px;color:var(--ink);background:var(--mc,#fff);border-radius:5px}
 #pumpd{top:44%;left:50%;transform:translateX(-50%);background:var(--ink);border:3px solid var(--paper);border-radius:10px;padding:6px 12px;font-size:20px;font-variant-numeric:tabular-nums;display:none;white-space:nowrap}
 #hint{bottom:14px;width:100%;text-align:center;font-size:14px;text-shadow:0 1px 4px var(--ink)}
+/* the run's score, always climbing; the chip is the multiplier and its bar the time left on it */
+#score{left:50%;top:57px;transform:translateX(-50%);text-align:center;white-space:nowrap;color:var(--paper);text-shadow:0 0 5px var(--ink),0 1px 2px var(--ink)}
+#score b{display:block;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}#score span{display:block;font:600 12.5px/1.4 var(--text)}
+#mult{display:none;position:relative;overflow:hidden;margin-top:2px;padding:1px 10px 4px;border-radius:7px;background:var(--pink);color:var(--ink);font:700 19px/1.15 var(--sign);text-shadow:none}#mult i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--ink)}
+#mult.pop{animation:pop .3s ease-out}@keyframes pop{0%{transform:scale(1.5)}}@media(prefers-reduced-motion:reduce){#mult.pop{animation:none}}
+.touch #score{left:calc(12px + var(--m));right:calc(12px + 98*var(--u));transform:none}.touch #score b{font-size:calc(27*var(--u))}.touch #score.long b{font-size:calc(21*var(--u))}.touch #score span{font-size:calc(11.5*var(--u))}.touch #score #mult{font-size:calc(18*var(--u))}
+/* first ride: the controls, shown on the road until the bike has been moving for a few seconds */
+#keys{display:none;left:18px;bottom:18px;padding:12px 16px;border-radius:12px;background:#241b52d9;font:600 14px/1.3 var(--text);grid-template-columns:auto auto;gap:7px 12px;align-items:center}
+#keys kbd{display:inline-block;min-width:30px;margin-right:4px;padding:4px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:700 14px/1.2 var(--sign);text-align:center}
+.mouse #keys{bottom:calc(230*var(--u))}.touch #keys{left:50%;transform:translateX(-50%);bottom:calc(252*var(--u));width:max-content;max-width:calc(100% - 28px);text-align:center;font-size:15px}
 #fps{display:var(--fps,none);right:8px;bottom:6px;font-size:11px;opacity:.7;text-shadow:0 1px 2px var(--ink)}
 /* police: soft red and blue light at the sides of the screen, and the fine slip */
 #siren{inset:0;opacity:0;transition:opacity .4s;background:linear-gradient(90deg,#ff2a3c66,#ff2a3c00 13%,#2b5cff00 87%,#2b5cff66)}
@@ -49,14 +60,14 @@ canvas{display:block}
 #slip b{font:700 30px/1.1 var(--sign);display:block}.stamp{position:absolute;padding:1px 9px;border:3px solid var(--sc,#c2260f);border-radius:6px;color:var(--sc,#c2260f);font:700 20px/1.4 var(--sign);transform:rotate(-9deg)}#slip .stamp{right:20px;bottom:14px;visibility:hidden}#card .stamp{right:20px;top:24px;font-size:23px}#slip.paid .stamp{visibility:visible}
 button{position:absolute;border:0;font:700 16px var(--sign);color:var(--ink);cursor:pointer}
 button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-#act{left:50%;transform:translateX(-50%);top:200px;padding:13px 22px;border-radius:9px;background:var(--mint);white-space:nowrap;display:none;z-index:2;box-shadow:0 4px 0 var(--ink)}
+#act{left:50%;transform:translateX(-50%);top:218px;padding:13px 22px;border-radius:9px;background:var(--mint);white-space:nowrap;display:none;z-index:2;box-shadow:0 4px 0 var(--ink)}
 /* --u is 1px on a 390px wide game and shrinks with it, so the pads never overlap */
 .pad{--c:#fff;display:none;position:absolute;bottom:calc(var(--b)*var(--u) + env(safe-area-inset-bottom));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));border-radius:calc(16*var(--u));background:color-mix(in srgb,var(--c) 78%,transparent);font-size:calc(14*var(--u));touch-action:none;-webkit-touch-callout:none;padding:0}
 .pad svg{display:block;margin:0 auto 2px;width:calc(30*var(--u));height:calc(30*var(--u));fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .pad.on{background:var(--ink);color:var(--c);transform:scale(.95)}
 .touch .pad,.touch #pause,.mouse .pad{display:block}
 .touch #hint{bottom:calc(224*var(--u))}
-.touch #slip{left:12px;margin:0;bottom:calc(152*var(--u))}.touch #near{top:182px}.touch #act{top:218px}
+.touch #slip{left:12px;margin:0;bottom:calc(152*var(--u))}
 .touch #fps{bottom:auto;top:196px}
 #left,#right{--w:78;--h:78;--b:12}#left{left:calc(12*var(--u))}#right{left:calc(98*var(--u))}
 #horn{--w:78;--h:42;--b:98;left:calc(12*var(--u));font-size:calc(12*var(--u))}#horn svg{display:inline-block;vertical-align:middle;width:calc(20*var(--u));height:calc(20*var(--u));margin:0 4px 0 0}
@@ -85,6 +96,18 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 #garage .looks{display:flex;align-items:center;gap:7px;min-height:46px}#garage .looks span{flex:1;font-size:15px}#text .sw{position:static;width:44px;height:44px;padding:0;border-radius:50%;background:var(--sw);border:3px solid var(--paper);box-shadow:0 0 0 2px #241b5255;font:700 11px var(--text);color:#fff;text-shadow:0 0 3px #000}#text .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}#text .sw:disabled{opacity:.45}
 #text summary{font:700 18px/1.4 var(--sign);cursor:pointer;padding:8px 0 2px;border-top:3px dotted var(--ink);margin-top:8px}
 #game.touch #panel{align-items:flex-start;padding-bottom:calc(222*var(--u))}#go{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--pink),0 30px 0 8px var(--pink);width:100%;margin-top:18px;padding:15px;font-size:21px;border-radius:8px;background:var(--ink);color:var(--paper)}#go:active{background:var(--blue)}
+/* the welcome screen: the city, one button to start, everything else behind four small ones */
+.menu>.hud,.menu>.pad,.menu>#pause,.menu>#act{display:none!important}
+#game.menu #panel{align-items:center;padding:16px}
+#game.menu #panel.home{background:linear-gradient(#241b52b8,#241b5200 34%,#241b5200 52%,#241b52d9)}
+.home #card{width:min(100%,460px);height:100%;display:flex;flex-direction:column;background:none;border:0;padding:4vh 4px 6px;color:var(--paper);text-align:center}
+.home #card h1{font-size:clamp(44px,min(17vw,13vh),88px);margin:0;text-shadow:0 4px 0 var(--ink)}
+.touch .home h1,.touch .home #card h1{font-size:calc(61*var(--u))}.menu #garage>b,.menu .tasks>b{display:none}
+.home #text{display:contents}.home .hook{font:700 19px/1.35 var(--sign);margin-top:10px;text-shadow:0 1px 4px var(--ink)}.home .hook small{display:block;margin-top:4px;font:600 14px/1.35 var(--text)}
+.home .best{margin-top:auto;padding-top:12px;font:600 14px/1.4 var(--text);text-shadow:0 1px 4px var(--ink)}
+.home #go{position:static;order:1;flex:none;margin:8px 0 14px;padding:19px;font-size:29px;border-radius:12px;background:var(--mint);color:var(--ink);box-shadow:0 5px 0 var(--ink)}.home #go:active{background:var(--paper)}
+.home .tiles{order:2;display:grid;grid-template-columns:1fr 1fr;gap:9px}#text .tiles button{position:static;min-height:56px;padding:7px 12px;border-radius:10px;background:#241b52e0;color:var(--paper);text-align:left;font-size:17px;line-height:1.2}.tiles small{display:block;font:500 12.5px/1.3 var(--text);opacity:.85}
+#text .run{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;padding:8px 12px;background:var(--ink);color:var(--paper);border-radius:6px;font:600 14px/1.35 var(--text)}#text .run b{font:700 28px/1.1 var(--sign)}
 #loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:var(--ink);transition:opacity .35s}
 #loading.done{opacity:0;pointer-events:none}#loading h1{margin:0;font:700 44px var(--sign);letter-spacing:.5px}#loading p{margin:0;font:600 15px var(--text);color:var(--pink)}
 #loading .road{position:relative;width:220px;height:40px;border-bottom:4px solid #6d63a8}#loading svg{position:absolute;bottom:2px;left:0;width:48px;animation:ride 1.6s ease-in-out infinite alternate}
@@ -98,8 +121,10 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
   <div class="hud" id="top"><span id="time"></span><div id="line"><i id="done"></i></div><span id="dist"></span></div>
   <canvas class="hud" id="map" width="360" height="360"></canvas>
   <div class="hud tkt" id="fare"></div>
-  <div class="hud" id="side"><div class="tkt" id="money"></div><b id="delta"></b><div class="tkt" id="fuelbox"><span id="fuellbl"></span><div id="fuelbar"><i id="fuelfill"></i></div></div><div id="speed"></div><div id="light"><i></i><i></i><i></i><span id="lightt"></span></div></div>
+  <div class="hud" id="side"><div class="tkt" id="money"></div><b id="delta"></b><div class="tkt" id="fuelbox"><span id="fuellbl"></span><div id="fuelbar"><i id="fuelfill"></i></div><div id="boostbox">Boost<div id="boostbar"><i id="boostfill"></i></div></div></div><div id="speed"></div><div id="light"><i></i><i></i><i></i><span id="lightt"></span></div></div>
   
+  <div class="hud" id="score"><b>0</b><span id="best"></span><span id="mult">×1<i></i></span></div>
+  <div class="hud" id="keys"></div>
   <div class="hud" id="chase"><span></span><i><b></b></i></div>
   <div class="hud" id="msg"></div>
   <div class="hud" id="pumpd"></div>
@@ -1304,15 +1329,19 @@ function copLeaves(c){
     d=e;c.path.push(roadPos(d,lineFor(d,i,j),nodeA(d,i,j)+W+3,-3.2));i+=DIRS[d][0];j+=DIRS[d][1];
   }
 }
+// the score on the end cards; `over` ends the run
+function runCard(over){const old=score.best,top=keepBest(),s=Math.floor(S.score);
+  return `<div class="run"><span>${over?'Final score':'Score so far'}<br>${top?(old?'New best!':'First score to beat'):s===old?'Your best':num(old-s)+' short of your best'}</span><b>${num(s)}</b></div>`}
 function gameOver(why){
   state='end';if(S.fare){S.fare=null;clearDrop()}
-  panel('Game over',`${stub()}${why}<br>No salary today. Day ${day} starts again.`,'Try again');
+  const run=runCard(1);score.run=0;save();
+  panel('Game over',`${stub()}${run}${why}<br>No salary today. Day ${day} starts again and the score goes back to 0.`,'Try again');
 }
 
 // ---------- state ----------
-let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,best:{}}; // between days: savings, fuel in the tank, garage parts, career
-try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{};look=s.look||{};car={...car,...s.car}}}catch(e){}
-function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned,look,car})}catch(e){}}
+let day=1,savings=100,fuelLeft=47,owned={},look={},car={rank:0,prog:0,streak:0,best:{}},score={run:0,best:0}; // between days: savings, fuel in the tank, garage parts, career
+try{const s=JSON.parse(localStorage.officetime);if(s.day>0){day=s.day;savings=s.savings||0;fuelLeft=s.fuel??47;owned=s.owned||{};look=s.look||{};car={...car,...s.car};score={...score,...s.score}}}catch(e){}
+function save(){try{localStorage.officetime=JSON.stringify({day,savings,fuel:fuelLeft,owned,look,car,score})}catch(e){}}
 const TWISTS={boss:['Boss meeting','30 s less today, salary ×1.5',{time:-30,pay:1.5}],festival:['Festival day','Fares are 40% bigger',{fare:1.4}],jam:['Traffic jam','Heavy traffic, 30 s extra',{traffic:1.6,time:30}],bandh:['Bandh','Empty roads, 20 s less',{traffic:.3,time:-20}],rain:['Monsoon','Rain: brakes grip less, fares 20% bigger',{grip:.7,fare:1.2,rain:1}]};
 const twistOf=d=>{const k=hash(d,3,99);return d>1&&k<.45?Object.keys(TWISTS)[Math.min(4,k/.45*5|0)]:''},TW=()=>({time:0,pay:1,fare:1,traffic:1,grip:1,...(TWISTS[twistOf(day)]||[])[2]});
 const TASKS=[['No red lights',40,()=>!S.redN],['Carry 2 passengers',50,()=>S.drops>=2],['Arrive with 30 s to spare',30,()=>S.time>=30],['No crashes',30,()=>!S.crashes],['Earn ₹150 in fares',40,()=>S.earned>=150],['No Boost today',30,()=>!S.boostT],['Arrive within 100 s',50,()=>M()[1]+TW().time-S.time<=100&&S.time>=0],['Carry a passenger',25,()=>S.drops>=1]];
@@ -1322,6 +1351,15 @@ const PARTS={tank:['Bigger tank','Holds half as much again',800],brakes:['Better
 const ABSENT=60;
 const MODES={relaxed:['Relaxed',240,.6,.5,1],normal:['Normal',180,1,1,1],rush:['Rush hour',150,1.4,1.5,1.3],chaos:['Anything goes',180,1.2,1,1]}; // name, seconds, traffic, fines, pay; in chaos crashes are free
 const CHAOS=()=>mode==='chaos';
+// boost charge: a near miss adds `near`, boosting uses `use` a second; while any is left, Boost burns no extra fuel
+const BOOST={max:100,near:25,use:20};
+// score: points a metre, and for a near miss, a drop-off and arriving on time. All but the arrival are multiplied by S.mult,
+// which a near miss raises by one (up to max) and which falls by one every `hold` seconds without another
+const PTS={metre:2,near:50,drop:300,office:500,sec:10,max:5,hold:8};
+const num=n=>Math.floor(n).toLocaleString('en-IN');
+function points(n,why){n=Math.round(n);S.score+=n;S.bonus=`${why} +${num(n)}`;S.bonusT=1.4}
+function loseMult(){if(S.mult>1){S.bonus=`Lost ×${S.mult}`;S.bonusT=1.8}S.mult=1}
+const keepBest=()=>{const top=S.score>score.best;if(top){score.best=Math.floor(S.score);save()}return top};
 let mode='normal';try{if(MODES[localStorage.officetimeMode])mode=localStorage.officetimeMode}catch(e){}
 const M=()=>MODES[mode],F=n=>Math.round(n*M()[3]); // seconds late after which the day is over
 let S={t:0},state='menu';
@@ -1332,23 +1370,25 @@ const keys={},held={};
 function nearestHomes(r){
   const o=[];for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const d=r.D(i,j);if(d>=480&&d<=700)o.push([i,j,d])}return o;
 }
-function reset(){
+let home=null; // the crossing and direction of the last start, so Clock in starts where the welcome screen was
+function reset(at){
   cars.forEach(c=>scene.remove(c.m));cars.length=0;
   hails.forEach(h=>removeHail(h));hails.length=0;clearDrop();
   actors.forEach(a=>a.remove&&scene.remove(a.m));actors.length=0;
   clearChase();
-  const r=routeTo(OFFICE,MID,MID,10),[i,j]=pick(nearestHomes(r));
+  const r=routeTo(OFFICE,MID,MID,10),[i,j]=at||pick(nearestHomes(r));home=[i,j];
   const dirs=[0,1,2,3].filter(d=>canGo(i,j,d));
   const nb=d=>r.D(i+DIRS[d][0],j+DIRS[d][1]),dir=dirs.sort((p,q)=>nb(p)-nb(q))[0];
   const line=lineFor(dir,i,j),a=nodeA(dir,i,j)+22;
   const[x,z]=roadPos(dir,line,a,-3.2);
   S={steerA:0,steerN:0,align:1,wheel:0,t:0,x,z,dir,line,a,lat:-3.2,yaw:yawOf(dir),v:0,turn:null,ind:0,lastNode:'',prevDn:1e9,
     time:M()[1]+TW().time,money:Math.min(100,savings),bank:Math.max(0,savings-100),start:savings,cap:owned.tank?150:100,fuel:Math.max(10,fuelLeft),
-    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,
+    fare:null,lock:null,thief:null,shake:0,safe:0,msgT:0,earned:0,fines:0,fuelCost:0,advance:0,stolen:0,crashes:0,redN:0,drops:0,boostT:0,boost:0,score:score.run,mult:1,multT:0,bonusT:0,idle:day===1,teach:day===1?6:0,
     waitRed:0,off:0,thiefNode:'',lateSaid:0,frames:0,ft:0,y:0,reds:0,trail:[[x,z]],mob:null,cop:null,down:{}};
   camera.position.set(x-DIRS[dir][0]*9,6.4,z-DIRS[dir][1]*9);
   streamChunks(true);
   for(let k=0;k<4;k++)spawnCar(35,130);
+  if(day===1)firstHail();
 }
 
 // ---------- traffic ----------
@@ -1435,7 +1475,7 @@ function updateCars(dt){
       c.v+=clamp(tv-c.v,-16*dt,5*dt);c.v=c.hit?0:Math.max(0,c.v);
       c.a+=Math.min(c.v*dt,Math.max(0,room));
       c.block=byPlayer&&c.v<.5?c.block+dt:0;
-      if(c.block>2.5){c.block=-3;if(Math.hypot(c.rx-S.x,c.rz-S.z)<30)horn()}
+      if(c.block>2.5){c.block=-3;if(state==='play'&&Math.hypot(c.rx-S.x,c.rz-S.z)<30)horn()}
       [c.x,c.z]=roadPos(c.d,c.line,c.a,c.lat);
       if(nn.ok&&c.next!==c.d&&c.a>=nn.na-8){
         const side=c.next===(c.d+3)%4?-1:1,rad=side<0?Math.max(2.5,8+c.lat):8-c.lat,Rv=DIRS[(c.d+1)%4];
@@ -1478,9 +1518,14 @@ function kerbSpot(fx,fz,minM,maxM,gap=40){
   return null;
 }
 function ringMesh(c,r,w,op=.9){const m=new THREE.Mesh(new THREE.RingGeometry(r-w,r,40),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;scene.add(m);return m}
-function spawnHail(){
-  const p=kerbSpot(S.x,S.z,70,260);if(!p)return false;
-  const t=pick(TYPES),dist=rnd(170,380);
+// day 1: an easy passenger waits just ahead on the first street
+function firstHail(){
+  const go=Math.min(60,nextNode(S.dir,S.line,S.a).na-S.a-18);if(go<22)return;
+  const Rv=DIRS[(S.dir+1)%4],at=l=>roadPos(S.dir,S.line,S.a+go,l),[x,z]=at(-W-1.1),[zx,zz]=at(2.2-W);
+  spawnHail({x,z,zx,zz,nx:-Rv[0],nz:-Rv[1]},TYPES[0]);
+}
+function spawnHail(p=kerbSpot(S.x,S.z,70,260),t=pick(TYPES)){
+  if(!p)return false;
   const h={...p,t,m:solid(t.wave),ring:ringMesh(0x22c55e,2.6,.5),beacon:beacon(0x22c55e,12,.8)};
   h.m.position.set(p.x,.16,p.z);h.m.rotation.y=Math.atan2(-p.nx,-p.nz);
   h.ring.position.set(p.zx,.05,p.zz);h.beacon.position.set(p.x,6,p.z);
@@ -1524,20 +1569,32 @@ function take(n){n=Math.min(n,S.money+S.bank);const c=Math.min(n,S.money);S.mone
 function fine(n,t){n=F(n);take(n);say(t+' −₹'+n,2,'#ff8a8a');whistle()}
 function panel(title,html,btn){
   $('panel').style.display='flex';$('panel').querySelector('h1').textContent=title;
-  $('text').innerHTML=html;$('go').textContent=btn;if(gain)gain.gain.value=0;
+  $('text').innerHTML=html;$('go').textContent=btn;$('panel').className='';$('card').scrollTop=0;box.classList.toggle('menu',state==='menu');if(gain)gain.gain.value=0;
 }
 const how=touch?'Hold Go to ride, or tap it once to cruise. Steer with the arrows. Slow down before corners.<br>Brake stops the bike and ends cruising. Double-tap it to reverse.<br>When a green button such as Pick up or Chase the thief pops up, tap it.'
   :'W or ↑ to go, S or ↓ to brake, A and D or ← and → to steer. Slow down before corners.<br>Once stopped, double-tap S to reverse.<br>Space or Shift to boost, H for the horn, M for sound, Esc to pause.<br>When a green button such as Pick up or Chase the thief pops up, press F.';
 const stub=()=>`<div class="stub"><span>Day ${day}, ${RANKS[car.rank][0]}</span><span>Savings <span class="bank">₹${savings}</span></span></div>`,rule=(c,t)=>`<p style="--d:${c}">${t}</p>`;
 const today=()=>{const t=TWISTS[twistOf(day)];return (t?`<div class="twist"><b>${t[0]}</b>${t[1]}</div>`:'')+'<div class="tasks"><b>Side tasks today</b>'+tasks().map(t=>`<span>${t[0]}<b>₹${t[1]}</b></span>`).join('')+'</div>'};
 const chaosRule=()=>CHAOS()?`<div class="twist"><b>Anything goes</b>Crashes cost nothing: shove cars out of your way. Red lights, pedestrians and the police still count.</div>`:'';
-const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#ffb84d','Boost is faster but burns fuel three times as fast. The horn makes people on a crossing step aside.')
+const rules=()=>rule('#ffb400',`Reach the office beacon in ${M()[1]/60} minutes. A minute late means no salary.`)+rule('#16a34a','Stop beside a rider to pick them up.')+rule('#2f62d9','Stop in the blue zone to drop them off.')+rule('#ff4b33','Stop at a pump to refuel.')+rule('#a9f0cf','Your score climbs as you ride and carries on from day to day. Being caught by the crowd or marked absent ends the run.')+rule('#ffb84d',`Boost is faster but burns fuel three times as fast. Pass close to traffic at speed to earn ₹5 and fill the boost bar: until it runs out, Boost burns no extra fuel. Each close pass also raises your score multiplier, up to ×${PTS.max}. A crash or ${PTS.hold} seconds without one lowers it. The horn makes people on a crossing step aside.`)
   +rule('#241b52','Run three red lights and the police pull you over. Hit a pedestrian and the crowd comes after you.')+rule('#17693f',`Every ${PROMO} days on time earn a promotion and a raise; an absent day costs a rank. Pay: ₹${RANKS[car.rank][1]*M()[4]} salary, ₹${3*M()[4]} less for every second late and nothing after a minute late, plus ₹1 per second early. Fares ₹40 to ₹180, plus a tip for a smooth ride. Fuel ₹2 a unit. Fines: red light ₹${F(20)}, crash ₹${CHAOS()?0:F(10)}, pedestrian ₹${F(50)}, police ₹${F(200)}.`)+`<div class="how">${how}</div>`,fold=open=>`<details${open?' open':''}><summary>How to play</summary>${rules()}</details>`;
 const modes=()=>'<div class="opts modes" role="radiogroup" aria-label="Difficulty">'+Object.entries(MODES).map(([k,[n,s]])=>`<button data-m="${k}" role="radio" aria-checked="${k===mode}">${n}<small>${s/60} min</small></button>`).join('')+'</div>';
-function menu(){panel('Officetime',stub()+modes()+chaosRule()+today()+(day>1?garage()+fold(0):rules()),'Clock in')}
+const tile=(p,t,s)=>`<button data-p="${p}">${t}<small>${s}</small></button>`;
+const PAGES={modes:['Difficulty',()=>modes()+chaosRule()],today:["Today's tasks",today],garage:['Garage',()=>stub()+garage()],how:['How to play',rules]};
+let page=''; // the open page of the welcome screen, '' for the welcome screen itself
+function menu(p=''){
+  page=p;if(p){panel(PAGES[p][0],PAGES[p][1](),'Back');return}
+  const t=TWISTS[twistOf(day)];
+  panel('Officetime',`<div class="hook">${t?`${t[0]} today<small>${t[1]}</small>`:'Your boss is waiting. Beat the clock to the office.'}</div>`
+    +`<div class="best">Day ${day}, ${RANKS[car.rank][0]}${score.run?`, this run ${num(score.run)}`:''}${score.best?`, best score ${num(score.best)}`:''}</div>`
+    +`<div class="tiles">${tile('modes','Difficulty',`${M()[0]}, ${M()[1]/60} min`)+tile('today','Side tasks','Earn up to ₹'+tasks().reduce((s,t)=>s+t[1],0))+tile('garage','Garage',`₹${savings} saved`)+tile('how','How to play','Controls, pay and fines')}</div>`,'Clock in');
+  $('panel').className='home';
+}
 $('go').onclick=()=>{
+  if(state==='menu'&&page){menu();return}
+  box.classList.remove('menu');
   sound();$('go').blur();renderer.domElement.tabIndex=0;renderer.domElement.focus();window.focus();$('panel').style.display='none';
-  if(state!=='paused'){cruiseOff();reset();setRain(TW().rain);say((TWISTS[twistOf(day)]||['Day '+day])[0]+': reach the office!',2.5)}
+  if(state!=='paused'){cruiseOff();reset(state==='menu'&&home);setRain(TW().rain);say((TWISTS[twistOf(day)]||['Day '+day])[0]+': reach the office!',2.5)}
   for(const k in keys)keys[k]=false;
   state='play';
 };
@@ -1547,9 +1604,10 @@ const looks=()=>Object.entries(LOOKS).map(([k,l])=>`<div class="looks"><span>${k
 const garage=()=>'<div id="garage"><b>Garage</b>'+nextPart()+Object.entries(PARTS).map(([k,[name,does,cost]])=>`<div><span>${name}<small>${does}</small></span>${owned[k]?'<i>Fitted</i>':`<button class="buy" data-k="${k}" aria-label="Buy ${name}, ₹${cost}"${savings<cost?' disabled':''}>₹${cost}</button>`}</div>`).join('')+looks()+'</div>';
 paintLooks();
 $('text').onclick=e=>{
-  const lk=e.target.closest('[data-l]');if(lk){const[k,i]=lk.dataset.l.split(','),cost=LOOKS[k][i][2];if(cost&&!owned[k+i]){if(savings<cost)return;savings-=cost;owned[k+i]=1;beep(880,.2)}look[k]=+i;paintLooks();save();state==='end'?lk.closest('#garage').outerHTML=garage():menu();return}
-  const md=e.target.closest('[data-m]');if(md){mode=md.dataset.m;try{localStorage.officetimeMode=mode}catch(x){}menu();return}
-  const o=e.target.dataset.o;if(o==='mute')toggleMute();if(o==='restart'){state='menu';$('go').click()}if(o==='quit'){state='menu';reset();menu()}
+  const lk=e.target.closest('[data-l]');if(lk){const[k,i]=lk.dataset.l.split(','),cost=LOOKS[k][i][2];if(cost&&!owned[k+i]){if(savings<cost)return;savings-=cost;owned[k+i]=1;beep(880,.2)}look[k]=+i;paintLooks();save();state==='end'?lk.closest('#garage').outerHTML=garage():menu('garage');return}
+  const pg=e.target.closest('[data-p]');if(pg){menu(pg.dataset.p);return}
+  const md=e.target.closest('[data-m]');if(md){mode=md.dataset.m;try{localStorage.officetimeMode=mode}catch(x){}menu('modes');return}
+  const o=e.target.dataset.o;if(o==='mute')toggleMute();if(o==='restart'){state='menu';page='';$('go').click()}if(o==='quit'){state='menu';reset();setRain(TW().rain);menu()}
   const k=e.target.dataset.k;if(!k||owned[k]||savings<PARTS[k][2])return;
   savings-=PARTS[k][2];owned[k]=1;save();beep(880,.2);
   $('garage').outerHTML=garage();$('text').querySelector('.bank').textContent='₹'+savings;$('go').focus();
@@ -1558,6 +1616,8 @@ function endDay(absent){
   state='end';
   const late=Math.max(0,-S.time),full=Math.round(RANKS[car.rank][1]*M()[4]*TW().pay),salary=absent?0:Math.max(0,Math.round((RANKS[car.rank][1]-late*3)*M()[4]*TW().pay)),tk=tasks().map(t=>[...t,!absent&&t[2]()]),tpay=tk.reduce((s,t)=>s+(t[3]?t[1]:0),0),bonus=late?0:Math.round(S.time),start=S.start;
   if(S.fare){S.fare=null;clearDrop()}
+  if(!late)points(PTS.office+S.time*PTS.sec,'On time');
+  const run=runCard(absent);score.run=absent?0:Math.floor(S.score);
   savings=Math.max(0,Math.round(S.bank+S.money+salary+bonus+tpay-(S.advance?60:0)));fuelLeft=Math.round(S.fuel);day++;
   const took=Math.round(M()[1]+TW().time-S.time),old=car.best[mode],r0=car.rank;let news='';
   if(absent){car.rank=Math.max(0,car.rank-1);car.prog=0;car.streak=0;if(r0)news='Down to '+RANKS[car.rank][0]}
@@ -1568,7 +1628,7 @@ function endDay(absent){
     career=`<div class="career">${news?`<b>${news}</b>`:''}<span>${RANKS[car.rank][0]}: ${next}</span>${car.streak>1?`<span>On time ${car.streak} days in a row</span>`:''}${absent?'':`<span>Today ${took} s${old?`, best ${Math.min(old,took)} s${!late&&took<old?' (new best)':''}`:''}</span>`}</div>`;
   const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,got=(a,n,s='')=>Math.round(n)?row(a,s+'₹'+Math.round(n)):'';
   panel(absent?'Absent':late?'Late!':'Made it!',`<span class="stamp"${late?'':' style="--sc:#17693f"'}>${late?Math.min(ABSENT,Math.ceil(late))+' s late':Math.ceil(S.time)+' s early'}</span>
-    <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div><table>
+    <div class="stub"><span>Day ${day-1}</span><span>Started with ₹${start}</span></div>${run}<table>
     ${row(absent?'Salary, too late for work':late?`Salary, ₹${full-salary} cut for lateness`:'Salary','₹'+salary)}${got('Time bonus',bonus)}${got('Side tasks',tpay)}${got('Fares earned',S.earned)}
     ${got('Fines and repairs',S.fines,'−')}${S.shoved?row('Cars shoved aside',S.shoved):''}${got('Fuel bought',S.fuelCost,'−')}${S.stolen>1?row('Fuel stolen',Math.round(S.stolen)+' units'):''}
     <tr class="sum"><td>Savings</td><td class="bank">₹${savings}</td></tr></table>${career}<div class="tasks">${tk.map(t=>`<span class="${t[3]?'ok':''}">${t[0]}<b>${t[3]?'+₹'+t[1]:'missed'}</b></span>`).join('')}</div>${garage()}`,'Next day');
@@ -1594,12 +1654,13 @@ for(const id of['left','right','brake','boost','gas']){
 }
 // a mouse player gets the on-screen buttons too
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!touch&&state==='play')box.classList.add('mouse')});
-const pause=()=>{if(state==='play'){state='paused';panel('Paused',stub()+`<div class="opts"><button data-o="restart">Restart day</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+today()+fold(0),'Resume')}};
+const pause=()=>{if(state==='play'){state='paused';keepBest();panel('Paused',stub()+`<div class="opts"><button data-o="restart">Restart day</button><button data-o="mute">${muted?'Sound off':'Sound on'}</button><button data-o="quit">Main menu</button></div>`+today()+fold(0),'Resume')}};
 $('pause').onclick=pause;
 $('horn').addEventListener('pointerdown',e=>{e.preventDefault();horn()});
 addEventListener('keydown',e=>{
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   keys[e.code]=true;if(e.repeat)return;
+  if(state==='menu'){if(!page&&(e.code==='Enter'||e.code==='Space')&&e.target.tagName!=='BUTTON'){e.preventDefault();$('go').click()}if(e.code==='Escape'&&page)menu();return}
   if(e.code==='KeyF'||e.code==='Enter')act();
   if(e.code==='KeyH')horn();
   if(e.code==='KeyM')toggleMute();
@@ -1634,7 +1695,7 @@ function board(h){
 }
 function alight(){
   const f=S.fare,ok=!f.crashes&&f.pat/f.patMax>.35,tip=ok?Math.round(f.pay*.25):0,pay=Math.max(10,f.pay-f.crashes*15)+tip;
-  S.money+=pay;S.earned+=pay;S.drops++;
+  S.money+=pay;S.earned+=pay;S.drops++;points(PTS.drop*S.mult,'Drop-off');
   const[sx,sz]=bikeSide(.9);walker(new THREE.Mesh(f.t.walk,plainMat),sx,sz,drop.x,drop.z,.9,{remove:1});scene.add(actors[actors.length-1].m);
   S.fare=null;clearDrop();S.lock=null;
   say(tip?`Fare +₹${pay} (tip ₹${tip})`:`Fare +₹${pay}`,1.8,'#86efac');beep(990,.15);
@@ -1703,16 +1764,20 @@ function gps(){
 }
 
 function update(dt){
-  S.t+=dt;S.time-=dt;S.msgT-=dt;S.safe-=dt;S.shake=Math.max(0,S.shake-dt*2);
+  S.t+=dt;S.time-=dt;S.msgT-=dt;S.bonusT-=dt;S.safe-=dt;S.shake=Math.max(0,S.shake-dt*2);
   if(S.time<0&&!S.lateSaid){S.lateSaid=1;say(`You're late! ${ABSENT} s left to get any salary`,2.5,'#ff8a8a');beep(150,.5)}
   let nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,key=nn.i+','+nn.j;
   const L=S.lock,userGas=keys.KeyW||keys.ArrowUp||held.gas||cruise;
+  if(S.idle){if(userGas||keys.Space||held.boost)S.idle=false;else S.time+=dt} // day 1: the clock waits for the first throttle
+  if(S.teach>0&&Math.abs(S.v)>2)S.teach-=dt;
+  if(S.mult>1&&!L&&(S.multT-=dt)<=0){S.mult--;S.multT=PTS.hold}
   const boosting=(keys.Space||keys.ShiftLeft||keys.ShiftRight||held.boost)&&S.fuel>0&&!L&&S.v>-1;
   const dry=S.fuel<=0,off0=S.off;S.off=clamp(S.off+(dry?(Math.abs(S.v)<.3||S.off>0?dt/.6:0):L?0:-dt/.45),0,1);
   if(dry&&off0<1&&S.off===1)say('Push the bike to a pump',2,'#fbbf24');
   const swap=dry?S.off<1:S.off>0; // getting off or on
   const gas=(userGas||boosting)&&!L&&!swap,userBrake=keys.KeyS||keys.ArrowDown||held.brake,_c=userBrake&&cruiseOff(),roll=L&&L.roll,brake=!roll&&(!!L||userBrake||swap&&Math.abs(S.v)<3.5);
-  if(boosting)S.boostT+=dt;
+  const charged=boosting&&S.boost>0;
+  if(boosting){S.boostT+=dt;S.boost=Math.max(0,S.boost-BOOST.use*dt)}
   let vmax=S.fuel<=0?3.15:boosting?(owned.engine?34:30):owned.engine?25:22;if(S.fare&&S.fare.slow)vmax*=.9;
   const wasRough=S.rough;S.rough=roughAt(S.x,S.z);
   if(S.rough){vmax=Math.min(vmax,boosting?ROUGHV*1.3:ROUGHV);}
@@ -1733,7 +1798,9 @@ function update(dt){
   else if(rev)S.v=Math.max(S.fuel>0?-5:-2,S.v-4*dt);
   else{const dec=(brake?(owned.brakes?34:24)*TW().grip:fric)*dt;S.v=Math.abs(S.v)<=dec?0:S.v-Math.sign(S.v)*dec}
   const moved=S.v*dt;
-  S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting?.07:.026)*(S.fare?1.15:1));
+  S.score+=Math.max(0,moved)*PTS.metre*S.mult;
+  if(score.best&&!S.topped&&S.score>score.best){S.topped=1;say('New best score!',2,'#a9f0cf');beep(1180,.25)}
+  S.fuel=Math.max(0,S.fuel-Math.abs(moved)*(boosting&&!charged?.07:.026)*(S.fare?1.15:1));
   if(S.fuel<=0&&!S.dry){S.dry=1;say('Out of fuel!',2,'#fbbf24')}
   if(S.fuel>0)S.dry=0;
   {
@@ -1788,7 +1855,7 @@ function update(dt){
         // knocked flying; this crossing walker stays away for a while and the bystanders give chase
         const sp=Math.abs(S.v),[fx,fz]=fwd(),m=solid(PED[(pk-1)%PED.length]);
         flyers.push({m,x:p.x,y:.2,z:p.z,vx:fx*(sp*.7+2)+rnd(-1.5,1.5),vy:4+sp*.3,vz:fz*(sp*.7+2)+rnd(-1.5,1.5),spin:rnd(7,11),t:0});
-        S.down[pkey]=S.t+30;p.vis=false;S.v*=.4;S.safe=2;S.shake=1;fine(50,'Hit a pedestrian!');if(S.fare)S.fare.crashes++;
+        S.down[pkey]=S.t+30;p.vis=false;S.v*=.4;S.safe=2;S.shake=1;loseMult();fine(50,'Hit a pedestrian!');if(S.fare)S.fare.crashes++;
         startMob(p.x,p.z);
       }
     }
@@ -1821,13 +1888,16 @@ function update(dt){
     const[ca,cl]=toRoad(c.d,c.line,S.x,S.z),da=c.turn?0:ca-c.a,dl=c.turn?9:cl-c.lat,side=Math.sign(da);
     const hit=c.turn?Math.hypot(c.x-S.x,c.z-S.z)<c.w/2+.6:Math.abs(da)<c.len/2+.7&&Math.abs(dl)<c.w/2+.4;
     if(S.safe<=0&&hit&&!c.hit){
-      knock(c);S.crashT=S.t;S.safe=CHAOS()?.35:2;S.shake=1;buzz(120);S.crashes++;
+      knock(c);c.passed=1;S.crashT=S.t;S.safe=CHAOS()?.35:2;S.shake=1;buzz(120);S.crashes++;loseMult();
       if(CHAOS()){S.v*=.8;S.shoved=(S.shoved||0)+1}else{S.v=-1.5*Math.sign(S.v||1);take(F(10))}
       if(!S.turn)S.lat=clamp(S.lat+((!c.turn&&c.d===S.dir)?Math.sign(S.lat-c.lat)||1:0)*.8,-6,6);
       if(!CHAOS())cashPop(-F(10));crunch();
       if(S.fare&&++S.fare.crashes>=3)jumpOff('Rider got scared and jumped off');
     }
-    if(c.side&&side!==c.side&&Math.abs(dl)<c.w/2+1.5&&S.v>14&&S.safe<=0){S.money+=5;S.earned+=5;cashPop(5);beep(620,.08)}
+    // one reward per pass: the car counts again only once it is 20 m away
+    if(c.passed&&Math.hypot(c.x-S.x,c.z-S.z)>20)c.passed=0;
+    if(!c.passed&&c.side&&side!==c.side&&Math.abs(dl)<c.w/2+1.5&&S.v>14&&S.safe<=0){c.passed=1;S.boost=Math.min(BOOST.max,S.boost+BOOST.near);S.money+=5;S.earned+=5;cashPop(5);
+      S.mult=Math.min(PTS.max,S.mult+1);S.multT=PTS.hold;points(PTS.near*S.mult,'Near miss');const mc=$('mult');mc.classList.remove('pop');void mc.offsetWidth;mc.classList.add('pop');beep(520+S.mult*110,.09)}
     c.side=side;
   }
   // action pop-up
@@ -1879,6 +1949,7 @@ function drawGauge(){
   const f=S.fuel/S.cap,low=f<.2&&S.t*3%2<1;
   $('fuellbl').textContent=f<.25?'Low fuel '+Math.ceil(f*100)+'%':'';$('fuellbl').style.color=low?'#a81c08':'';
   $('fuelfill').style.width=(f*100).toFixed(1)+'%';$('fuelfill').style.background=f<.2?'#ff4b33':'#241b52';
+  $('boostbox').style.display=S.boost>0?'block':'none';$('boostfill').style.width=(S.boost/BOOST.max*100).toFixed(1)+'%';
 }
 // the minimap shows 320 m around the bike and turns so that ahead is up; markers off the map are pinned to its edge
 let mapSpan=140,MS=220/140; // the map zooms out with speed: about 120 m across when stopped, 320 m at full speed
@@ -1969,6 +2040,8 @@ function draw(now){
   const cp=PUMPS.find(p=>dist(p.ox+p.nx*4.5,p.oz+p.nz*4.5)<9);S.under=lerp(S.under||0,cp?1:0,Math.min(1,dt*2.5));
   camera.position.y=lerp(lerp(6.4,3.6,S.under),3.1,cm)+rnd(-k,k);
   for(let n=0;n<14&&!openAt(camera.position.x,camera.position.z)&&dist(camera.position.x,camera.position.z)>3;n++){camera.position.x=lerp(camera.position.x,S.x,.15);camera.position.z=lerp(camera.position.z,S.z,.15)}
+  // welcome screen: from the front, swinging slowly, with the traffic queueing behind the bike
+  if(state==='menu'){const a=.16+(calm?0:.16*Math.sin(t*.22)),c=Math.cos(a)*6.2,s=Math.sin(a)*6.2;camera.position.set(S.x+fx*c-fz*s,2.1,S.z+fz*c+fx*s)}
   $('siren').className='hud'+(S.cop&&S.cop.phase!=='go'&&state==='play'?' on':'');
   $('slip').style.display=S.cop&&S.cop.phase==='pay'?'block':'none';$('slip').classList.toggle('paid',!!(S.cop&&S.cop.paid));
   const fov=62+Math.max(0,S.v-18)*.8;if(Math.abs(camera.fov-fov)>.05){camera.fov=lerp(camera.fov,fov,.2);camera.updateProjectionMatrix()}
@@ -1977,6 +2050,8 @@ function draw(now){
   const late=S.time<0;
   $('time').innerHTML=late?`+${Math.ceil(-S.time)}<small> s late</small>`:`${Math.ceil(S.time)}<small> s</small>`;$('time').className=late?'late':'';
   $('money').textContent='₹'+Math.floor(S.money);
+  $('score').firstChild.textContent=num(S.score);$('score').classList.toggle('long',S.score>=1e5);$('best').textContent=S.bonusT>0?S.bonus:!score.best?'Score':S.score>score.best?'New best':'Best '+num(score.best);
+  $('mult').style.display=S.mult>1?'inline-block':'none';$('mult').firstChild.textContent='×'+S.mult;$('mult').lastChild.style.width=Math.max(0,S.multT/PTS.hold*100)+'%';
   $('speed').innerHTML=`${Math.round(Math.abs(S.v)*3.6)}<small> ${S.v<-.1?'reverse':'km/h'}</small>`;if($('brake').lastChild.textContent!==(S.rev?'Reverse':'Brake'))$('brake').lastChild.textContent=S.rev?'Reverse':'Brake';
   if(S.fare){$('fare').style.display='block';$('fare').innerHTML=`${S.fare.name}<br>₹${S.fare.pay}, <span style="color:${S.fare.pat<15?'#a81c08':'inherit'}">${Math.max(0,Math.ceil(S.fare.pat))} s left</span>`}
   else $('fare').style.display='none';
@@ -1985,7 +2060,11 @@ function draw(now){
   const tp=toPump();$('dist').innerHTML=(tp?'Pump':S.fare?'Drop-off':'Office')+'<br>'+td+' m';$('line').style.setProperty('--lc',S.fare?'#7fa6ff':'#ffc4d2');$('done').style.width=(100-td/S.leg*100).toFixed(1)+'%';
   let nh=null;if(!S.fare)for(const h of hails){const d=dist(h.zx,h.zz);if(!nh||d<nh.d)nh={d,h}}
   const dz=drop?dist(drop.zx,drop.zz):1e9,pp=PUMPS.reduce((b,p)=>!b||dist(p.zx,p.zz)<dist(b.zx,b.zz)?p:b,null),pd=pp?dist(pp.zx,pp.zz):1e9;
-  $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':''):pd<60&&S.fuel<S.cap-2&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':''):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':''):'';
+  // the first passenger comes with a word on what to do: in the pill at the top, or on a phone in the box above the pads
+  const tip=day>1||S.drops||S.lock||state!=='play'?'':drop?(dz<90&&dz>=8?'Slow down, stop in the blue zone':''):nh&&nh.d<90&&nh.d>=12?'Passenger ahead, stop beside them':'';
+  if(touch)$('keys').textContent=S.teach>0?'Hold Go to ride and steer with the arrows.':tip;
+  $('keys').style.display=state==='play'&&(touch?$('keys').textContent:S.teach>0)?(touch?'block':'grid'):'none';
+  $('near').textContent=drop&&dz<90&&!S.lock?(dz<8?'Stop here to drop':touch?'':tip):pd<60&&S.fuel<S.cap-2&&!S.lock&&!S.fuelDone?(pd<11?'Stop here to refuel':''):nh&&nh.d<90&&!S.lock?(nh.d<12?'Stop here to pick up':touch?'':tip):'';
   const nn=nextNode(S.dir,S.line,S.a),dn=nn.na-S.a,near=nn.ok&&dn<70&&!S.turn&&state==='play';
   let gt='';
   if(S.turn)gt=S.turn.side<0?'↰ Left':'↱ Right';
@@ -2008,10 +2087,12 @@ function draw(now){
 
   if(S.msgT<=0)$('msg').textContent='';
   if(gain&&state==='play'){osc.frequency.value=45+Math.abs(S.v)*4;gain.gain.value=S.fuel>0&&!muted?.022:0}
-  const{x:cx,z:cz}=camera.position;warp(cx,cz);camera.position.x=Q[0];camera.position.z=Q[1];warp(S.x+lerp(fx*9,gx1*gl*.55,cm),S.z+lerp(fz*9,gz1*gl*.55,cm));camera.lookAt(Q[0],lerp(1,1.1,cm),Q[1]);sky.position.copy(camera.position);
+  const{x:cx,z:cz}=camera.position;warp(cx,cz);camera.position.x=Q[0];camera.position.z=Q[1];const ahead=state==='menu'?0:9;warp(S.x+lerp(fx*ahead,gx1*gl*.55,cm),S.z+lerp(fz*ahead,gz1*gl*.55,cm));camera.lookAt(Q[0],lerp(1,1.1,cm),Q[1]);sky.position.copy(camera.position);
   rain.visible&&rain.position.set(camera.position.x,camera.position.y-12-now*.025%2,camera.position.z);renderer.render(scene,camera);camera.position.x=cx;camera.position.z=cz;
 }
-reset();menu();
+if(!touch)$('keys').innerHTML=[['W','Go'],['S','Brake'],['A</kbd><kbd>D','Steer'],['Space','Boost'],['H','Horn']].map(([k,t])=>`<span><kbd>${k}</kbd></span><span>${t}</span>`).join('');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+reset();setRain(TW().rain);menu();
 // fixed-step game clock: the game runs at the same speed whatever the frame rate
 let last=performance.now(),acc=0,fN=0,fT=0,fps=60;
 function setQuality(q){
@@ -2024,6 +2105,7 @@ renderer.setAnimationLoop(now=>{
   let real=Math.min(.25,(now-last)/1000);last=now;
   // advance by the real frame time every frame, split into small steps so slow frames stay accurate
   if(state==='play'&&real>0){if(now<slowUntil)real*=.35;const n=Math.ceil(real/(1/60)-1e-6),st=real/n;for(let k=0;k<n&&state==='play';k++)update(st)} // the day can end in any step
+  if(state==='menu'){const m=Math.min(.05,real);S.t+=m;updateCars(m)} // the street stays alive behind the welcome screen
   draw(now);
   fN++;fT+=real;
   if(fT>2){fps=fN/fT;fN=fT=0;$('fps').textContent=Math.round(fps)+' fps';
