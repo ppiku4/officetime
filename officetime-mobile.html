@@ -770,9 +770,10 @@ const crowd=stamps(24,p=>{
   const bent=R()<.5;for(const s of[-1,1]){const e=[s*.31,1.15,-.02];L([s*.24,1.43,0],e,.065,wom?d:c);L(e,bent&&s>0?[s*.2,1.3,-.3]:[s*.3,.9,-.07],.05,sk)}
   ell(.155,.19,.165,sk,0,1.72,0,p,7);ell(.17,.17,.18,0x17110c,0,1.78,.035,p,7);if(wom)ell(.08,.1,.07,0x17110c,0,1.66,.18,p,5);
 });
-const bystander=(g,x,z,ry)=>crowd(g,x,.16,z,ry);
+let props=[]; // what can hide the bike from the police camera, per chunk: x, z, radius, from and to height
+const bystander=(g,x,z,ry)=>{props.push([x,z,.4,0,2]);crowd(g,x,.16,z,ry)};
 // tea or snack stall: counter, jars, kettle, tarpaulin on four poles, with a few customers; (nx,nz) points to the road
-const stands=stamps(15,(s,k0)=>{
+const stand0=stamps(15,(s,k0)=>{
   const c=pick(CLOTH,R);
   if(k0%5<2){ // fruit cart under a striped umbrella
     cube(1.9,.12,.95,0x2f6f9a,0,.82,0,s);for(const z of[-.46,.46])cube(1.9,.16,.04,0xe8a51c,0,.93,z,s);for(const X of[-.6,.6])for(const Z of[-.4,.4])ring(.3,.035,0x2a2a2e,X,.32,Z,s,'z',12);
@@ -788,7 +789,7 @@ const stands=stamps(15,(s,k0)=>{
   cyl(.16,.2,.2,0x9aa1a8,.6,1.08,0,s,'y',10);limb([.75,1.08,0],[.92,1.2,0],.025,0x9aa1a8,s);
 });
 function stall(g,x,z,nx,nz){
-  stands(g,x,.16,z,Math.atan2(nx,nz));
+  stand0(g,x,.16,z,Math.atan2(nx,nz));props.push([x,z,1.5,0,2.7]);
   bystander(g,x-nx*.75,z-nz*.75,Math.atan2(-nx,-nz));
   for(const o of[-.9,.7])if(R()<.8)bystander(g,x+nx*.95+nz*o,z+nz*.95-nx*o,Math.atan2(nx,nz)+rnd(-.5,.5,R));
 }
@@ -800,7 +801,7 @@ const trees=stamps(8,g=>{
     const[X,Z]=at(r*.75,t),m=mesh(LEAF,c,X,y*q,Z,g);m.scale.set(s*q,s*.82*q,s*q);m.rotation.y=t;if(k<3)limb([x+.05,1.5*q,z],[X,y*q-.2,Z],.08,0x6b4526,g)});
   cube(.9,.12,.9,0x8d8676,x,.2,z,g);cube(.72,.13,.72,0x4a3626,x,.205,z,g);
 });
-const tree=(g,x,z)=>trees(g,x,0,z,0);
+const tree=(g,x,z)=>{props.push([x,z,1.7,1.55,4.2],[x,z,.35,0,1.55]);trees(g,x,0,z,0)};
 function streetLamp(g,x,z,nx,nz){
   limb([x,.1,z],[x,5.2,z],.09,0x44475a,g);limb([x,5.1,z],[x+nx*1.2,5.3,z+nz*1.2],.06,0x44475a,g);
   cube(.66,.1,.36,0x2f333d,x+nx*1.3,5.32,z+nz*1.3,g);cube(.56,.06,.28,LAMP,x+nx*1.3,5.24,z+nz*1.3,g);cyl(.16,.2,.4,0x2f333d,x,.35,z,g,'y',8);
@@ -924,7 +925,7 @@ function nearPump(){const bi=above(XS,S.x)-1,bj=above(ZS,S.z)-1,k=bi+','+bj;if(n
   nearPump.k=k;return nearPump.p=best&&best.p}
 function buildChunk(bi,bj){
   seed=hash(bi,bj,9)*4294967296|0;
-  const ch={bi,bj,meshes:[],lamps:[]};
+  const ch={bi,bj,meshes:[],lamps:[],props:props=[]};
   if(hasPump(bi,bj)){
     const p=lot(lerp(XS[bi],XS[bi+1],.5),ZS[bj],0,1);
     ch.res={x:p.ox+p.nx*5,z:p.oz+p.nz*5,r:9};reserved.push(ch.res);
@@ -1966,7 +1967,7 @@ function fuelStep(dt,L,leave){
     if(add<1e-3||L.stop||(leave&&L.armed)){
       hose.visible=false;S.lock=null;S.fuelDone=1;
       const m=p.att;walker(m,m.position.x,m.position.z,p.home.x,p.home.z,.6,{face:Math.atan2(-p.nx,-p.nz)});
-      say(S.fuel>=S.cap-.1?`Tank full, ₹${Math.round(L.cost)}`:S.money<22?'Kept ₹20 for the day':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
+      say(S.fuel>=S.cap-.1?`Tank full, ₹${Math.round(L.cost)}`:fuelKeep()&&Math.round(S.money+S.bank)===20?'Kept ₹20 for the day':add<1e-3&&L.units<.5?'No cash for fuel':`+${Math.round(L.units)} fuel, ₹${Math.round(L.cost)}`,1.6);beep(880,.2);
     }
   }
 }
@@ -2057,16 +2058,29 @@ function draw(now){
   // camera
   const[fx,fz]=fwd(),k=S.shake*S.shake*.25+(S.rough&&state==='play'?.035*Math.min(1,Math.abs(S.v)/10):0),ck=Math.min(1,dt*5);
   const pc=S.cop&&S.lock&&S.lock.type==='cop'&&S.cop.phase!=='pass'?S.cop:null;S.cine=lerp(S.cine||0,pc?1:0,Math.min(1,dt*2.5));
-  if(pc){const l=Math.max(1,dist(pc.x,pc.z));S.cv=[(pc.x-S.x)/l,(pc.z-S.z)/l,l]}
-  const cm=S.cine,[gx1,gz1,gl]=S.cv||[fx,fz,8],bx=pc?gx1:fx,bz=pc?gz1:fz,back=pc?5.6:9,off=pc?(S.off||S.lat>0?-2.5:2.5):0;
+  if(pc){const l=Math.max(1,dist(pc.x,pc.z));S.cv=[(pc.x-S.x)/l,(pc.z-S.z)/l]}
+  const cm=S.cine,[gx1,gz1]=S.cv||[fx,fz],bx=pc?gx1:fx,bz=pc?gz1:fz,back=9,off=pc?(S.off||S.lat>0?-2.5:2.5):0;
   let cx0=S.x-bx*back-bz*off,cz0=S.z-bz*back+bx*off;
-  // police stop: the low camera stands on the road (under no awning) and sees the bike and the police car past any building
-  if(pc){const sees=(x,z)=>cellSegs(x,z,true).some(q=>inSeg(q,x,z,W-1))&&[[S.x,S.z],[pc.x,pc.z]].every(([tx,tz])=>{for(let k=1;k<8;k++)if(!openAt(lerp(x,tx,k/8),lerp(z,tz,k/8)))return false;return true});
-    if(!sees(cx0,cz0))pick:for(const b of[5.6,4.2,3])for(const o of[off,-off,0,2*off,-2*off]){const x=S.x-bx*b-bz*o,z=S.z-bz*b+bx*o;if(sees(x,z)){cx0=x;cz0=z;break pick}}}
+  // police stop: the low camera stands on the road (under no awning), where the bike and the police car both fit the screen and nothing hides them
+  if(pc){
+    const spot=([b,o])=>[S.x-bx*b-bz*o,S.z-bz*b+bx*o],half=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+    if((S.spotT=(S.spotT||0)-dt)<=0){S.spotT=.4;
+      const things=[...chunks.values()].flatMap(c=>c.props).filter(q=>dist(q[0],q[1])<22).concat(cars.filter(c=>dist(c.x,c.z)<22).map(c=>[c.x,c.z,1.4,0,2]));
+      const cost=s=>{const[x,z]=spot(s),ang=[];let n=Math.abs(s[0]-5.6)*.3+Math.abs(s[1]-off)*.3+(s[2]<3?1:0);
+        if(!cellSegs(x,z,true).some(q=>inSeg(q,x,z,W-1)))n+=100;
+        for(const[tx,tz,...hs]of[[S.x,S.z,.7,1.4],[pc.x,pc.z,1.2]]){const dx=tx-x,dz=tz-z,l=Math.max(.1,Math.hypot(dx,dz));ang.push([Math.atan2(dx,dz),Math.atan(1/l)]);
+          for(let k=1;k<8;k++)if(!openAt(x+dx*k/8,z+dz*k/8)){n+=50;break}
+          for(const h of hs)if(things.some(([qx,qz,r,y0,y1])=>{const t=clamp(((qx-x)*dx+(qz-z)*dz)/l/l,0,1),y=lerp(s[2],h,t);return y>y0&&y<y1&&Math.hypot(x+dx*t-qx,z+dz*t-qz)<r&&Math.hypot(tx-qx,tz-qz)>r*.6}))n+=6}
+        const w=Math.abs(Math.atan2(Math.sin(ang[0][0]-ang[1][0]),Math.cos(ang[0][0]-ang[1][0])))+ang[0][1]+ang[1][1];
+        return n+Math.max(0,w/2-half)*600};
+      let best=null,bc=1e9;for(const b of[5.6,7.5,9.5,12,4.2,3])for(const o of[off,-off,0,2*off,-2*off,3*off,-3*off])for(const h of[3.1,1.5]){const c=cost([b,o,h]);if(c<bc){bc=c;best=[b,o,h]}}
+      if(!S.spot||cost(S.spot)>bc+2)S.spot=best}
+    [cx0,cz0]=spot(S.spot);S.camH=lerp(S.camH||3.1,S.spot[2],ck)}
+  else S.spot=null,S.spotT=0;
   camera.position.x=lerp(camera.position.x,cx0,ck)+rnd(-k,k);
   camera.position.z=lerp(camera.position.z,cz0,ck)+rnd(-k,k);
   const cp=PUMPS.find(p=>dist(p.ox+p.nx*4.5,p.oz+p.nz*4.5)<9);S.under=lerp(S.under||0,cp?1:0,Math.min(1,dt*2.5));
-  camera.position.y=lerp(lerp(6.4,3.6,S.under),3.1,cm)+rnd(-k,k);
+  camera.position.y=lerp(lerp(6.4,3.6,S.under),S.camH||3.1,cm)+rnd(-k,k);
   for(let n=0;n<14&&!openAt(camera.position.x,camera.position.z)&&dist(camera.position.x,camera.position.z)>3;n++){camera.position.x=lerp(camera.position.x,S.x,.15);camera.position.z=lerp(camera.position.z,S.z,.15)}
   // welcome screen: from the front, swinging slowly, with the traffic queueing behind the bike
   if(state==='menu'){const a=.16+(calm?0:.16*Math.sin(t*.22)),c=Math.cos(a)*6.2,s=Math.sin(a)*6.2;camera.position.set(S.x+fx*c-fz*s,2.1,S.z+fz*c+fx*s)}
@@ -2115,7 +2129,10 @@ function draw(now){
 
   if(S.msgT<=0)$('msg').textContent='';
   if(gain&&state==='play'){osc.frequency.value=45+Math.abs(S.v)*4;gain.gain.value=S.fuel>0&&!muted?.022:0}
-  const{x:cx,z:cz}=camera.position;warp(cx,cz);camera.position.x=Q[0];camera.position.z=Q[1];const ahead=state==='menu'?0:9;warp(S.x+lerp(fx*ahead,gx1*gl*.55,cm),S.z+lerp(fz*ahead,gz1*gl*.55,cm));camera.lookAt(Q[0],lerp(1,1.1,cm),Q[1]);sky.position.copy(camera.position);
+  const{x:cx,z:cz}=camera.position;
+  // look midway between the bike and the police car as seen from the camera, so neither slips off a narrow screen
+  if(pc){const d1=Math.max(1,dist(cx,cz)),d2=Math.max(1,Math.hypot(pc.x-cx,pc.z-cz)),D=(d1+d2)/2,ux=(S.x-cx)/d1+(pc.x-cx)/d2,uz=(S.z-cz)/d1+(pc.z-cz)/d2,u=Math.hypot(ux,uz);if(u>.3)S.look=[cx+ux/u*D-S.x,cz+uz/u*D-S.z]}
+  const ahead=state==='menu'?0:9,[lx,lz]=S.look||[fx*9,fz*9];warp(cx,cz);camera.position.x=Q[0];camera.position.z=Q[1];warp(S.x+lerp(fx*ahead,lx,cm),S.z+lerp(fz*ahead,lz,cm));camera.lookAt(Q[0],lerp(1,1.1,cm),Q[1]);sky.position.copy(camera.position);
   rain.visible&&rain.position.set(camera.position.x,camera.position.y-12-now*.025%2,camera.position.z);renderer.render(scene,camera);camera.position.x=cx;camera.position.z=cz;
 }
 if(!touch)$('keys').innerHTML=[['W','Go'],['S','Brake'],['A</kbd><kbd>D','Steer'],['Space','Boost'],['H','Horn']].map(([k,t])=>`<span><kbd>${k}</kbd></span><span>${t}</span>`).join('');
